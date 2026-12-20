@@ -6,6 +6,7 @@ import pinoHttp from 'pino-http';
 import { checkDatabaseConnection } from './config/db';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { authRouter } from './modules/auth/auth.routes';
 
 export function createApp() {
   const app = express();
@@ -55,6 +56,8 @@ export function createApp() {
       },
     });
   });
+
+  app.use('/api/auth', authRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
