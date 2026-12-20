@@ -303,6 +303,33 @@ export default function CourierDashboardPage() {
         ))}
       </div>
 
+      {stats && stats.statusBreakdown.length > 0 && (
+        <div className="rounded-xl border bg-card p-5 space-y-3">
+          <h2 className="text-sm font-semibold">Shipment Status Distribution</h2>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {stats.statusBreakdown.map((item) => {
+              const pct =
+                stats.totalShipments > 0
+                  ? Math.round((item.count / stats.totalShipments) * 100)
+                  : 0;
+              return (
+                <div key={item.status} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium">{SHIPMENT_STATUS_LABELS[item.status]}</span>
+                    <span className="text-muted-foreground">
+                      {item.count} ({pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {activeTab === 'shipments' && (
         <div className="space-y-6">
           {/* Create Shipment */}

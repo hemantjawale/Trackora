@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers';
+import { QrScannerModal } from '@/components/qr-scanner-modal';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
 import { SHIPMENT_STATUS_LABELS, type Shipment, type ShipmentStatus } from '@/lib/types';
@@ -16,6 +17,7 @@ export default function DeliveryAgentPage() {
   const queryClient = useQueryClient();
 
   const [scanQuery, setScanQuery] = useState('');
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [locationInputs, setLocationInputs] = useState<Record<string, string>>({});
   const [remarksInputs, setRemarksInputs] = useState<Record<string, string>>({});
 
@@ -139,7 +141,19 @@ export default function DeliveryAgentPage() {
           onChange={(e) => setScanQuery(e.target.value)}
           className="h-8 flex-1 bg-transparent text-sm outline-none"
         />
+        <Button type="button" size="sm" variant="outline" onClick={() => setScannerOpen(true)}>
+          Scan Camera
+        </Button>
       </div>
+
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onDetected={(code) => {
+          setScanQuery(code);
+          toast.success(`Scanned ${code}`);
+        }}
+      />
 
       {/* Assigned Shipments */}
       <div className="space-y-4">
