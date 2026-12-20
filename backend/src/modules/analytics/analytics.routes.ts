@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { prisma } from '../../config/db';
 import { authenticate, authorizeRoles, requireTenantScope } from '../../middleware/auth';
+import { appCache } from '../../utils/cache';
 import { resolveTenantId } from '../../utils/tenantScope';
 
 export const analyticsRouter = Router();
@@ -10,6 +11,12 @@ analyticsRouter.use(authenticate, requireTenantScope, authorizeRoles('SUPER_ADMI
 analyticsRouter.get('/overview', async (req, res, next) => {
   try {
     const tenantId = resolveTenantId(req.auth!, req.query.tenantId as string | undefined);
+    const cacheKey = `analytics:${tenantId}`;
+    const cached = appCache.get<Record<string, unknown>>(cacheKey);
+    if (cached) {
+      res.status(200).json({ success: true, data: cached });
+      return;
+    }
 
     const [
       totalShipments,
@@ -47,21 +54,25 @@ analyticsRouter.get('/overview', async (req, res, next) => {
 
     const pendingCount = Math.max(0, totalShipments - deliveredCount - failedCount);
 
+    const payload = {
+      totalShipments,
+      deliveredCount,
+      pendingCount,
+      failedCount,
+      activeHubs,
+      activeAgents,
+      statusBreakdown: statusGroups.map((group) => ({
+        status: group.currentStatus,
+        count: group._count._all,
+      })),
+      recentShipments,
+    };
+
+    appCache.set(cacheKey, payload, 15_000);
+
     res.status(200).json({
       success: true,
-      data: {
-        totalShipments,
-        deliveredCount,
-        pendingCount,
-        failedCount,
-        activeHubs,
-        activeAgents,
-        statusBreakdown: statusGroups.map((group) => ({
-          status: group.currentStatus,
-          count: group._count._all,
-        })),
-        recentShipments,
-      },
+      data: payload,
     });
   } catch (err) {
     next(err);

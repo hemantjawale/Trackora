@@ -1,10 +1,17 @@
 import { Router } from 'express';
 import { prisma } from '../../config/db';
+import { appCache } from '../../utils/cache';
 import { AppError } from '../../utils/errors';
 
 export const trackingRouter = Router();
 
 async function fetchPublicTrackingData(trackingId: string) {
+  const cacheKey = `track:${trackingId}`;
+  const cached = appCache.get<Record<string, unknown>>(cacheKey);
+  if (cached) {
+    return cached;
+  }
+
   const shipment = await prisma.shipment.findUnique({
     where: { trackingId },
     select: {
@@ -52,6 +59,7 @@ async function fetchPublicTrackingData(trackingId: string) {
     throw new AppError(404, `No shipment found with tracking ID ${trackingId}`, 'TRACKING_NOT_FOUND');
   }
 
+  appCache.set(cacheKey, shipment, 10_000);
   return shipment;
 }
 

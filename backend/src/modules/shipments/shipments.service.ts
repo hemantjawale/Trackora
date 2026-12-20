@@ -5,6 +5,7 @@ import { prisma } from '../../config/db';
 import type { ShipmentStatus } from '../../generated/prisma/enums';
 import type { AuthContext } from '../../middleware/auth';
 import { recordAuditLog } from '../../utils/audit';
+import { appCache } from '../../utils/cache';
 import { AppError } from '../../utils/errors';
 import { optimizeHubRoute } from '../../utils/routing';
 import { sendShipmentStatusNotifications } from '../notifications/notifications.service';
@@ -221,6 +222,7 @@ export async function createShipment(
     }),
   ]);
 
+  appCache.del(`analytics:${tenantId}`);
   return shipment;
 }
 
@@ -394,6 +396,9 @@ export async function updateShipmentStatus(
       recipientPhone: shipment.recipientPhone,
     }),
   ]);
+
+  appCache.del(`track:${shipment.trackingId}`);
+  appCache.del(`analytics:${tenantId}`);
 
   return updated;
 }

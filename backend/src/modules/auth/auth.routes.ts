@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import rateLimit from 'express-rate-limit';
+import { rateLimit } from 'express-rate-limit';
 import { authenticate } from '../../middleware/auth';
 import { validate } from '../../middleware/validate';
 import { loginHandler, meHandler, registerHandler } from './auth.controller';
