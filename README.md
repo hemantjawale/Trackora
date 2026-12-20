@@ -30,6 +30,15 @@ Trackora is a full-stack multi-tenant Courier Tracking SaaS platform built with 
 
 ## Setup Instructions
 
+### Option A: One-Command Docker Compose (Recommended)
+```bash
+docker compose up --build
+# In another terminal, seed demo data:
+docker compose exec backend npx tsx prisma/seed.ts
+```
+
+### Option B: Manual Local Setup
+
 ### Prerequisites
 - Node.js 20+
 - PostgreSQL 15+
