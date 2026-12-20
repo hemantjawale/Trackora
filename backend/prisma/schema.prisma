@@ -1,0 +1,259 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  TENANT_ADMIN
+  DELIVERY_AGENT
+  CUSTOMER
+}
+
+enum ShipmentStatus {
+  CREATED
+  PICKED_UP
+  AT_SORTING_FACILITY
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  FAILED_RETRY_RETURNED
+}
+
+enum NotificationChannel {
+  EMAIL
+  SMS
+}
+
+enum NotificationDeliveryStatus {
+  SENT
+  SIMULATED
+  FAILED
+}
+
+model SubscriptionPlan {
+  id                   String   @id @default(cuid())
+  name                 String   @unique
+  slug                 String   @unique
+  description          String?
+  priceMonthly         Float    @default(0)
+  maxShipmentsPerMonth Int      @default(500)
+  maxHubs              Int      @default(5)
+  maxAgents            Int      @default(20)
+  features             String[] @default([])
+  isActive             Boolean  @default(true)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  tenants Tenant[]
+
+  @@map("subscription_plans")
+}
+
+model Tenant {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  contactEmail String
+  contactPhone String?
+  address      String?
+  isActive     Boolean  @default(true)
+  planId       String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  plan             SubscriptionPlan? @relation(fields: [planId], references: [id], onDelete: SetNull)
+  users            User[]
+  hubs             Hub[]
+  agents           Agent[]
+  shipments        Shipment[]
+  shipmentEvents   ShipmentEvent[]
+  notificationLogs NotificationLog[]
+  auditLogs        AuditLog[]
+
+  @@index([planId])
+  @@index([isActive])
+  @@map("tenants")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String?
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         UserRole
+  phone        String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant            Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  agentProfile      Agent?
+  customerShipments Shipment[]      @relation("CustomerShipments")
+  updatedEvents     ShipmentEvent[] @relation("UpdatedByUser")
+  auditLogs         AuditLog[]
+
+  @@index([tenantId, role])
+  @@map("users")
+}
+
+model Hub {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  code      String
+  city      String
+  state     String?
+  address   String
+  latitude  Float?
+  longitude Float?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant               Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  agents               Agent[]
+  originShipments      Shipment[]      @relation("OriginHub")
+  currentShipments     Shipment[]      @relation("CurrentHub")
+  destinationShipments Shipment[]      @relation("DestinationHub")
+  shipmentEvents       ShipmentEvent[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+  @@map("hubs")
+}
+
+model Agent {
+  id             String    @id @default(cuid())
+  tenantId       String
+  userId         String    @unique
+  hubId          String?
+  vehicleType    String    @default("Van")
+  vehicleNumber  String?
+  isAvailable    Boolean   @default(true)
+  currentLat     Float?
+  currentLng     Float?
+  lastLocationAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  hub       Hub?       @relation(fields: [hubId], references: [id], onDelete: SetNull)
+  shipments Shipment[]
+
+  @@index([tenantId, isAvailable])
+  @@index([tenantId, hubId])
+  @@map("agents")
+}
+
+model Shipment {
+  id                  String         @id @default(cuid())
+  tenantId            String
+  trackingId          String         @unique
+  customerId          String?
+  senderName          String
+  senderEmail         String?
+  senderPhone         String
+  senderAddress       String
+  recipientName       String
+  recipientEmail      String?
+  recipientPhone      String
+  recipientAddress    String
+  originHubId         String?
+  currentHubId        String?
+  destinationHubId    String?
+  assignedAgentId     String?
+  currentStatus       ShipmentStatus @default(CREATED)
+  weightKg            Float          @default(1.0)
+  dimensions          String?
+  notes               String?
+  estimatedDeliveryAt DateTime?
+  deliveredAt         DateTime?
+  proofOfDeliveryUrl  String?
+  proofOfDeliveryMime String?
+  qrCodePayload       String?
+  routePathHubIds     String[]       @default([])
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer         User?             @relation("CustomerShipments", fields: [customerId], references: [id], onDelete: SetNull)
+  originHub        Hub?              @relation("OriginHub", fields: [originHubId], references: [id], onDelete: SetNull)
+  currentHub       Hub?              @relation("CurrentHub", fields: [currentHubId], references: [id], onDelete: SetNull)
+  destinationHub   Hub?              @relation("DestinationHub", fields: [destinationHubId], references: [id], onDelete: SetNull)
+  assignedAgent    Agent?            @relation(fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  events           ShipmentEvent[]
+  notificationLogs NotificationLog[]
+
+  @@index([tenantId, currentStatus])
+  @@index([tenantId, assignedAgentId])
+  @@index([tenantId, createdAt])
+  @@map("shipments")
+}
+
+model ShipmentEvent {
+  id              String         @id @default(cuid())
+  tenantId        String
+  shipmentId      String
+  status          ShipmentStatus
+  location        String
+  latitude        Float?
+  longitude       Float?
+  remarks         String?
+  hubId           String?
+  updatedByUserId String?
+  createdAt       DateTime       @default(now())
+
+  tenant        Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  shipment      Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  hub           Hub?     @relation(fields: [hubId], references: [id], onDelete: SetNull)
+  updatedByUser User?    @relation("UpdatedByUser", fields: [updatedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([shipmentId, createdAt])
+  @@index([tenantId, createdAt])
+  @@map("shipment_events")
+}
+
+model NotificationLog {
+  id         String                     @id @default(cuid())
+  tenantId   String
+  shipmentId String
+  channel    NotificationChannel
+  recipient  String
+  subject    String?
+  message    String
+  status     NotificationDeliveryStatus
+  previewUrl String?
+  createdAt  DateTime                   @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  shipment Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, shipmentId])
+  @@map("notification_logs")
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  tenantId     String?
+  actorUserId  String?
+  action       String
+  resourceType String
+  resourceId   String?
+  metadata     Json?
+  ipAddress    String?
+  createdAt    DateTime @default(now())
+
+  tenant    Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  actorUser User?   @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}
