@@ -1,3 +1,4 @@
+import path from 'node:path';
 import cors from 'cors';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
@@ -8,8 +9,11 @@ import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { adminRouter } from './modules/admin/admin.routes';
 import { agentRouter } from './modules/agents/agents.routes';
+import { analyticsRouter } from './modules/analytics/analytics.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { hubRouter } from './modules/hubs/hubs.routes';
+import { shipmentRouter } from './modules/shipments/shipments.routes';
+import { trackingRouter } from './modules/tracking/tracking.routes';
 
 export function createApp() {
   const app = express();
@@ -60,10 +64,15 @@ export function createApp() {
     });
   });
 
+  app.use('/uploads/pod', express.static(path.resolve(process.cwd(), 'uploads', 'pod')));
+
   app.use('/api/auth', authRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/hubs', hubRouter);
   app.use('/api/agents', agentRouter);
+  app.use('/api/shipments', shipmentRouter);
+  app.use('/api/track', trackingRouter);
+  app.use('/api/analytics', analyticsRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
