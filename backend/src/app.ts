@@ -18,10 +18,32 @@ import { trackingRouter } from './modules/tracking/tracking.routes';
 export function createApp() {
   const app = express();
 
-  app.use(helmet());
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  );
+  const allowedOrigins = env.CORS_ORIGIN.split(',').map((origin) =>
+    origin.trim().replace(/\/$/, ''),
+  );
   app.use(
     cors({
-      origin: env.CORS_ORIGIN.split(',').map((origin) => origin.trim()),
+      origin: (origin, callback) => {
+        if (!origin) {
+          callback(null, true);
+          return;
+        }
+        const normalized = origin.replace(/\/$/, '');
+        if (
+          allowedOrigins.includes('*') ||
+          allowedOrigins.includes(normalized) ||
+          (env.NODE_ENV === 'development' && normalized.startsWith('http://localhost:'))
+        ) {
+          callback(null, true);
+          return;
+        }
+        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      },
       credentials: true,
     }),
   );
