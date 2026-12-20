@@ -33,7 +33,7 @@ export default function SuperAdminPage() {
 
   const [planName, setPlanName] = useState('');
   const [planSlug, setPlanSlug] = useState('');
-  const [priceMonthly, setPriceMonthly] = useState('99');
+  const [priceMonthly, setPriceMonthly] = useState('1999');
   const [maxShipments, setMaxShipments] = useState('5000');
 
   const [tenantName, setTenantName] = useState('');
@@ -289,7 +289,7 @@ export default function SuperAdminPage() {
             <input
               required
               type="number"
-              placeholder="Monthly Price ($)"
+              placeholder="Monthly Price (₹)"
               value={priceMonthly}
               onChange={(e) => setPriceMonthly(e.target.value)}
               className="h-9 rounded-md border bg-background px-3 text-sm"
@@ -344,7 +344,7 @@ export default function SuperAdminPage() {
                       <option value="">No Plan</option>
                       {plansQuery.data?.map((p) => (
                         <option key={p.id} value={p.id}>
-                          {p.name} (${p.priceMonthly}/mo)
+                          {p.name} (₹{p.priceMonthly.toLocaleString('en-IN')}/mo)
                         </option>
                       ))}
                     </select>

@@ -4,12 +4,12 @@ import { prisma } from '../src/config/db';
 async function main() {
   const starterPlan = await prisma.subscriptionPlan.upsert({
     where: { slug: 'starter' },
-    update: {},
+    update: { priceMonthly: 1999 },
     create: {
       name: 'Starter',
       slug: 'starter',
       description: 'Ideal for growing regional courier operators',
-      priceMonthly: 49,
+      priceMonthly: 1999,
       maxShipmentsPerMonth: 1000,
       maxHubs: 5,
       maxAgents: 25,
@@ -19,12 +19,12 @@ async function main() {
 
   const enterprisePlan = await prisma.subscriptionPlan.upsert({
     where: { slug: 'enterprise' },
-    update: {},
+    update: { priceMonthly: 7999 },
     create: {
       name: 'Enterprise',
       slug: 'enterprise',
       description: 'Unlimited scale with route optimization and live GPS tracking',
-      priceMonthly: 199,
+      priceMonthly: 7999,
       maxShipmentsPerMonth: 50000,
       maxHubs: 100,
       maxAgents: 500,
