@@ -51,8 +51,36 @@ export function Providers({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshMe();
-  }, [refreshMe]);
+    let active = true;
+    const token = getStoredToken();
+    if (!token) {
+      Promise.resolve().then(() => {
+        if (active) {
+          setUser(null);
+          setLoading(false);
+        }
+      });
+      return () => {
+        active = false;
+      };
+    }
+
+    apiFetch<AuthUser>('/api/auth/me')
+      .then((profile) => {
+        if (active) setUser(profile);
+      })
+      .catch(() => {
+        setStoredToken(null);
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const setSession = useCallback((token: string, nextUser: AuthUser) => {
     setStoredToken(token);

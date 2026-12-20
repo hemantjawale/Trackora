@@ -17,7 +17,7 @@ export function Navbar() {
         ? '/dashboard'
         : user?.role === 'DELIVERY_AGENT'
           ? '/agent'
-          : '/';
+          : '/my-shipments';
 
   return (
     <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur">
@@ -35,7 +35,7 @@ export function Navbar() {
               <PackageSearch className="size-4" />
               Track Package
             </Link>
-            {user && user.role !== 'CUSTOMER' && (
+            {user && (
               <Link
                 href={dashboardHref}
                 className="hover:text-foreground transition-colors flex items-center gap-1.5 font-medium text-foreground"
@@ -45,7 +45,9 @@ export function Navbar() {
                   ? 'Super Admin'
                   : user.role === 'TENANT_ADMIN'
                     ? 'Courier Console'
-                    : 'Agent Portal'}
+                    : user.role === 'DELIVERY_AGENT'
+                      ? 'Agent Portal'
+                      : 'My Shipments'}
               </Link>
             )}
           </nav>

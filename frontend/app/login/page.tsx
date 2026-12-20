@@ -33,7 +33,7 @@ export default function LoginPage() {
       if (res.user.role === 'SUPER_ADMIN') router.push('/admin');
       else if (res.user.role === 'TENANT_ADMIN') router.push('/dashboard');
       else if (res.user.role === 'DELIVERY_AGENT') router.push('/agent');
-      else router.push('/');
+      else router.push('/my-shipments');
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Login failed');
     } finally {

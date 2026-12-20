@@ -36,14 +36,15 @@ function TrackingContent() {
     if (!trackingId) return;
 
     let active = true;
-    setLoading(true);
-    setError(null);
 
     apiFetch<PublicTrackingData>(`/api/track/${encodeURIComponent(trackingId)}`, {
       skipAuth: true,
     })
       .then((res) => {
-        if (active) setData(res);
+        if (active) {
+          setData(res);
+          setError(null);
+        }
       })
       .catch((err: Error) => {
         if (active) setError(err.message);
