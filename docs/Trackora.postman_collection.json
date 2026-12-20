@@ -1,0 +1,202 @@
+{
+  "info": {
+    "name": "Trackora Courier Tracking SaaS API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Multi-tenant Courier Tracking SaaS REST API (PostgreSQL + Express + Prisma)"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000" },
+    { "key": "token", "value": "" },
+    { "key": "shipmentId", "value": "" },
+    { "key": "trackingId", "value": "TRK-DEMO-1001" }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "GET Health Check",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/health" }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "POST Login",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@swiftline.io\",\n  \"password\": \"Password123!\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "GET Current User",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Super Admin",
+      "item": [
+        {
+          "name": "GET Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/admin/overview"
+          }
+        },
+        {
+          "name": "GET Plans",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/admin/plans"
+          }
+        },
+        {
+          "name": "GET Tenants",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/admin/tenants"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Hubs & Agents",
+      "item": [
+        {
+          "name": "GET Hubs",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/hubs"
+          }
+        },
+        {
+          "name": "GET Agents",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/agents"
+          }
+        },
+        {
+          "name": "PATCH Agent GPS Location",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"latitude\": 18.5204,\n  \"longitude\": 73.8567\n}"
+            },
+            "url": "{{baseUrl}}/api/agents/me/location"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Shipments",
+      "item": [
+        {
+          "name": "POST Create Shipment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"senderName\": \"Acme Corp\",\n  \"senderPhone\": \"+91-9820011223\",\n  \"senderAddress\": \"Lower Parel, Mumbai\",\n  \"recipientName\": \"Priya Sharma\",\n  \"recipientEmail\": \"priya@example.com\",\n  \"recipientPhone\": \"+91-9765432100\",\n  \"recipientAddress\": \"Koregaon Park, Pune\",\n  \"weightKg\": 2.5\n}"
+            },
+            "url": "{{baseUrl}}/api/shipments"
+          }
+        },
+        {
+          "name": "GET Shipment Details",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/shipments/{{shipmentId}}"
+          }
+        },
+        {
+          "name": "POST Assign Delivery Agent",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": { "mode": "raw", "raw": "{\n  \"agentId\": \"\"\n}" },
+            "url": "{{baseUrl}}/api/shipments/{{shipmentId}}/assign-agent"
+          }
+        },
+        {
+          "name": "POST Update Shipment Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{token}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"IN_TRANSIT\",\n  \"location\": \"Mumbai-Pune Expressway\",\n  \"remarks\": \"Dispatched on schedule\"\n}"
+            },
+            "url": "{{baseUrl}}/api/shipments/{{shipmentId}}/status"
+          }
+        },
+        {
+          "name": "GET Shipment QR Code",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/shipments/{{shipmentId}}/qr"
+          }
+        },
+        {
+          "name": "GET Optimized Hub Route",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/shipments/{{shipmentId}}/route"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Public Tracking & Analytics",
+      "item": [
+        {
+          "name": "GET Public Track Shipment",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/track/{{trackingId}}" }
+        },
+        {
+          "name": "GET Analytics Overview",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{token}}" }],
+            "url": "{{baseUrl}}/api/analytics/overview"
+          }
+        }
+      ]
+    }
+  ]
+}
