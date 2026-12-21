@@ -5,12 +5,14 @@ import {
   ArrowLeft,
   CheckCircle2,
   Clock,
+  ExternalLink,
   FileCheck2,
   MapPin,
   Navigation,
   Package,
   Radio,
   Truck,
+  X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -31,6 +33,7 @@ function TrackingContent() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [liveConnected, setLiveConnected] = useState(false);
+  const [mapOpen, setMapOpen] = useState(false);
 
   useEffect(() => {
     if (!trackingId) return;
@@ -107,6 +110,34 @@ function TrackingContent() {
 
   const isFailed = data.currentStatus === 'FAILED_RETRY_RETURNED';
   const currentStepIndex = SHIPMENT_STATUS_ORDER.indexOf(data.currentStatus);
+
+  const eventWithCoords = data.events.find((e) => e.latitude != null && e.longitude != null);
+  const mapCoords =
+    data.assignedAgent?.currentLat != null && data.assignedAgent?.currentLng != null
+      ? {
+          lat: data.assignedAgent.currentLat,
+          lng: data.assignedAgent.currentLng,
+          label: `Courier ${data.assignedAgent.user.name} (${data.assignedAgent.vehicleType})`,
+        }
+      : data.currentHub?.latitude != null && data.currentHub?.longitude != null
+        ? {
+            lat: data.currentHub.latitude,
+            lng: data.currentHub.longitude,
+            label: `${data.currentHub.name} (${data.currentHub.city})`,
+          }
+        : eventWithCoords
+          ? {
+              lat: eventWithCoords.latitude!,
+              lng: eventWithCoords.longitude!,
+              label: eventWithCoords.location,
+            }
+          : data.destinationHub?.latitude != null && data.destinationHub?.longitude != null
+            ? {
+                lat: data.destinationHub.latitude,
+                lng: data.destinationHub.longitude,
+                label: `${data.destinationHub.name} (${data.destinationHub.city})`,
+              }
+            : null;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 sm:px-6">
@@ -218,27 +249,43 @@ function TrackingContent() {
           )}
         </div>
 
-        <div className="rounded-xl border bg-card p-5">
-          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
-            <Navigation className="size-4" />
-            Live Courier GPS
-          </div>
-          {data.assignedAgent?.currentLat != null && data.assignedAgent?.currentLng != null ? (
-            <div className="mt-2">
-              <p className="font-mono text-sm font-semibold">
-                {data.assignedAgent.currentLat.toFixed(4)}, {data.assignedAgent.currentLng.toFixed(4)}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Agent: {data.assignedAgent.user.name} ({data.assignedAgent.vehicleType})
-              </p>
+        <div className="rounded-xl border bg-card p-5 flex flex-col justify-between gap-3">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                <Navigation className="size-4" />
+                Live Courier GPS
+              </div>
+              {mapCoords && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                  onClick={() => setMapOpen(true)}
+                >
+                  <MapPin className="mr-1 size-3.5 text-primary" />
+                  See on Map
+                </Button>
+              )}
             </div>
-          ) : (
-            <p className="mt-2 text-sm text-muted-foreground">
-              {data.assignedAgent
-                ? `Assigned to ${data.assignedAgent.user.name} (GPS standby)`
-                : 'Awaiting agent assignment'}
-            </p>
-          )}
+            {data.assignedAgent?.currentLat != null && data.assignedAgent?.currentLng != null ? (
+              <div className="mt-2">
+                <p className="font-mono text-sm font-semibold">
+                  {data.assignedAgent.currentLat.toFixed(4)}, {data.assignedAgent.currentLng.toFixed(4)}
+                </p>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Agent: {data.assignedAgent.user.name} ({data.assignedAgent.vehicleType})
+                </p>
+              </div>
+            ) : (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {data.assignedAgent
+                  ? `Assigned to ${data.assignedAgent.user.name} (GPS standby)`
+                  : 'Awaiting agent assignment'}
+              </p>
+            )}
+          </div>
         </div>
       </div>
 
@@ -270,29 +317,120 @@ function TrackingContent() {
           <Truck className="size-5 text-primary" />
           Shipment History ({data.events.length})
         </h2>
-        <div className="mt-5 space-y-5">
-          {data.events.map((ev) => (
-            <div key={ev.id} className="relative flex gap-4 border-l-2 border-border pl-5 pb-1">
-              <span className="absolute -left-[7px] top-1 size-3 rounded-full bg-primary" />
-              <div className="flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-semibold text-sm">
-                    {SHIPMENT_STATUS_LABELS[ev.status]}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {new Date(ev.createdAt).toLocaleString()}
-                  </span>
+        <div className="relative mt-6 space-y-6">
+          {data.events.length > 1 && (
+            <div
+              aria-hidden="true"
+              className="absolute left-[15px] top-4 bottom-4 w-0.5 bg-gradient-to-b from-primary/60 via-border to-border/30"
+            />
+          )}
+          {data.events.map((ev, idx) => {
+            const isLatest = idx === 0;
+            const isDelivered = ev.status === 'DELIVERED';
+            const isException = ev.status === 'FAILED_RETRY_RETURNED';
+
+            const dotClasses = isException
+              ? 'border-destructive bg-destructive text-destructive-foreground ring-4 ring-destructive/15'
+              : isDelivered
+                ? 'border-emerald-600 bg-emerald-600 text-white ring-4 ring-emerald-500/20'
+                : isLatest
+                  ? 'border-primary bg-primary text-primary-foreground ring-4 ring-primary/20'
+                  : 'border-border bg-background text-muted-foreground';
+
+            return (
+              <div key={ev.id} className="relative flex items-start gap-4 pl-1">
+                <div
+                  className={`relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border-2 transition-all ${dotClasses}`}
+                >
+                  {isException ? (
+                    <AlertTriangle className="size-3.5" />
+                  ) : isDelivered ? (
+                    <CheckCircle2 className="size-3.5" />
+                  ) : isLatest ? (
+                    <Truck className="size-3.5" />
+                  ) : (
+                    <span className="size-2 rounded-full bg-current" />
+                  )}
                 </div>
-                <p className="mt-0.5 text-sm text-muted-foreground flex items-center gap-1.5">
-                  <MapPin className="size-3.5 shrink-0" />
-                  {ev.location}
-                </p>
-                {ev.remarks && <p className="mt-1 text-xs text-muted-foreground">{ev.remarks}</p>}
+
+                <div
+                  className={`flex-1 rounded-xl border p-4 transition-colors ${
+                    isLatest ? 'bg-muted/40 border-primary/30' : 'bg-card'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-sm">
+                        {SHIPMENT_STATUS_LABELS[ev.status]}
+                      </span>
+                      {ev.hub && (
+                        <span className="rounded bg-muted px-2 py-0.5 font-mono text-[11px] text-muted-foreground">
+                          {ev.hub.code}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-xs text-muted-foreground">
+                      {new Date(ev.createdAt).toLocaleString()}
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-sm text-muted-foreground flex items-center gap-1.5">
+                    <MapPin className="size-3.5 shrink-0 text-primary/80" />
+                    {ev.location}
+                  </p>
+                  {ev.remarks && (
+                    <p className="mt-1 text-xs text-muted-foreground">{ev.remarks}</p>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
+
+      {/* See on Map Modal */}
+      {mapOpen && mapCoords && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+          <div className="w-full max-w-2xl rounded-2xl border bg-card p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="font-semibold flex items-center gap-2">
+                  <MapPin className="size-4 text-primary" />
+                  Live Shipment Location
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">{mapCoords.label}</p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" onClick={() => setMapOpen(false)}>
+                <X className="size-4" />
+              </Button>
+            </div>
+
+            <div className="overflow-hidden rounded-xl border bg-muted">
+              <iframe
+                title="Shipment Location Map"
+                src={`https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(
+                  `${mapCoords.lng - 0.025},${mapCoords.lat - 0.025},${mapCoords.lng + 0.025},${mapCoords.lat + 0.025}`,
+                )}&layer=mapnik&marker=${mapCoords.lat},${mapCoords.lng}`}
+                className="h-72 w-full border-0"
+              />
+            </div>
+
+            <div className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-mono">
+                {mapCoords.lat.toFixed(5)}, {mapCoords.lng.toFixed(5)}
+              </span>
+              <a
+                href={`https://www.openstreetmap.org/?mlat=${mapCoords.lat}&mlon=${mapCoords.lng}#map=15/${mapCoords.lat}/${mapCoords.lng}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+              >
+                Open in OpenStreetMap
+                <ExternalLink className="size-3.5" />
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

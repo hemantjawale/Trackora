@@ -153,9 +153,9 @@ export interface PublicTrackingData {
   proofOfDeliveryUrl: string | null;
   createdAt: string;
   tenant: { name: string; slug: string };
-  originHub?: { name: string; code: string; city: string } | null;
-  currentHub?: { name: string; code: string; city: string } | null;
-  destinationHub?: { name: string; code: string; city: string } | null;
+  originHub?: { name: string; code: string; city: string; latitude?: number | null; longitude?: number | null } | null;
+  currentHub?: { name: string; code: string; city: string; latitude?: number | null; longitude?: number | null } | null;
+  destinationHub?: { name: string; code: string; city: string; latitude?: number | null; longitude?: number | null } | null;
   assignedAgent?: {
     vehicleType: string;
     currentLat: number | null;

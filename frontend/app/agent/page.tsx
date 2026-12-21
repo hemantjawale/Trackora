@@ -224,30 +224,40 @@ export default function DeliveryAgentPage() {
                 ))}
               </div>
 
-              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted">
-                {s.proofOfDeliveryUrl ? (
-                  <>
-                    <PackageCheck className="size-3.5 text-emerald-600" />
-                    POD Uploaded
-                  </>
-                ) : (
-                  <>
-                    <Upload className="size-3.5" />
-                    Upload POD
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/*,application/pdf"
-                  className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) {
-                      uploadPodMutation.mutate({ shipmentId: s.id, file });
-                    }
-                  }}
-                />
-              </label>
+              {s.currentStatus === 'DELIVERED' ? (
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-3 py-1.5 text-xs font-medium hover:bg-muted">
+                  {s.proofOfDeliveryUrl ? (
+                    <>
+                      <PackageCheck className="size-3.5 text-emerald-600" />
+                      POD Uploaded
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="size-3.5" />
+                      Upload POD
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        uploadPodMutation.mutate({ shipmentId: s.id, file });
+                      }
+                    }}
+                  />
+                </label>
+              ) : (
+                <span
+                  title="Mark shipment as Delivered before uploading Proof of Delivery"
+                  className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-md border border-dashed px-3 py-1.5 text-xs text-muted-foreground opacity-70"
+                >
+                  <Upload className="size-3.5" />
+                  POD requires Delivered
+                </span>
+              )}
             </div>
           </div>
         ))}

@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { AddressPickerModal, reverseGeocodeCoords } from '@/components/address-picker-modal';
 import { useAuth } from '@/components/providers';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import {
   SHIPMENT_STATUS_LABELS,
@@ -52,6 +53,7 @@ export default function CourierDashboardPage() {
   const [destinationHubId, setDestinationHubId] = useState('');
   const [mapPickerTarget, setMapPickerTarget] = useState<'sender' | 'recipient' | null>(null);
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
+  const [agentErrors, setAgentErrors] = useState<Record<string, string>>({});
 
   // Hub form
   const [hubName, setHubName] = useState('');
@@ -532,31 +534,23 @@ export default function CourierDashboardPage() {
                 )}
               </div>
 
-              <select
-                value={originHubId}
-                onChange={(e) => setOriginHubId(e.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
-              >
+              <Select value={originHubId} onChange={(e) => setOriginHubId(e.target.value)}>
                 <option value="">Origin Hub (Optional)</option>
                 {hubsQuery.data?.map((h) => (
                   <option key={h.id} value={h.id}>
                     {h.name} ({h.code})
                   </option>
                 ))}
-              </select>
+              </Select>
 
-              <select
-                value={destinationHubId}
-                onChange={(e) => setDestinationHubId(e.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
-              >
+              <Select value={destinationHubId} onChange={(e) => setDestinationHubId(e.target.value)}>
                 <option value="">Destination Hub (Optional)</option>
                 {hubsQuery.data?.map((h) => (
                   <option key={h.id} value={h.id}>
                     {h.name} ({h.code})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <Button type="submit" size="sm" disabled={createShipmentMutation.isPending}>
               <Plus className="mr-1.5 size-4" />
@@ -638,10 +632,10 @@ export default function CourierDashboardPage() {
                   onChange={(e) => setSearch(e.target.value)}
                   className="h-9 rounded-md border bg-background px-3 text-sm"
                 />
-                <select
+                <Select
                   value={statusFilter}
                   onChange={(e) => setStatusFilter(e.target.value)}
-                  className="h-9 rounded-md border bg-background px-3 text-sm"
+                  className="w-auto min-w-[160px]"
                 >
                   <option value="">All Statuses</option>
                   {Object.entries(SHIPMENT_STATUS_LABELS).map(([key, label]) => (
@@ -649,7 +643,7 @@ export default function CourierDashboardPage() {
                       {label}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 
@@ -681,7 +675,7 @@ export default function CourierDashboardPage() {
                         <p className="text-xs text-muted-foreground">{s.recipientAddress}</p>
                       </td>
                       <td className="py-3">
-                        <select
+                        <Select
                           value={s.currentStatus}
                           onChange={(e) =>
                             updateStatusMutation.mutate({
@@ -690,17 +684,17 @@ export default function CourierDashboardPage() {
                               location: s.currentHub?.city || s.recipientAddress,
                             })
                           }
-                          className="h-8 rounded border bg-background px-2 text-xs"
+                          className="h-8 w-auto min-w-[165px] text-xs"
                         >
                           {Object.entries(SHIPMENT_STATUS_LABELS).map(([key, label]) => (
                             <option key={key} value={key}>
                               {label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </td>
                       <td className="py-3">
-                        <select
+                        <Select
                           value={s.assignedAgent?.id ?? ''}
                           onChange={(e) => {
                             if (e.target.value) {
@@ -710,7 +704,7 @@ export default function CourierDashboardPage() {
                               });
                             }
                           }}
-                          className="h-8 rounded border bg-background px-2 text-xs"
+                          className="h-8 w-auto min-w-[170px] text-xs"
                         >
                           <option value="">Unassigned</option>
                           {agentsQuery.data?.map((a) => (
@@ -718,7 +712,7 @@ export default function CourierDashboardPage() {
                               {a.user.name} ({a.vehicleType})
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       </td>
                       <td className="py-3 text-right space-x-1.5">
                         <Button variant="outline" size="sm" onClick={() => inspectQr(s.id)}>
@@ -829,6 +823,18 @@ export default function CourierDashboardPage() {
           <form
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
+              const errs: Record<string, string> = {};
+              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(agentEmail.trim())) {
+                errs.agentEmail = 'Enter a valid agent email address';
+              }
+              if (!/^\d{10}$/.test(agentPhone.trim())) {
+                errs.agentPhone = 'Agent phone must be exactly 10 digits';
+              }
+              setAgentErrors(errs);
+              if (Object.keys(errs).length > 0) {
+                toast.error('Please fix the agent form validation errors');
+                return;
+              }
               createAgentMutation.mutate();
             }}
             className="rounded-xl border bg-card p-6 space-y-3 h-fit"
@@ -841,14 +847,19 @@ export default function CourierDashboardPage() {
               onChange={(e) => setAgentName(e.target.value)}
               className="h-9 w-full rounded-md border bg-background px-3 text-sm"
             />
-            <input
-              required
-              type="email"
-              placeholder="Agent Email"
-              value={agentEmail}
-              onChange={(e) => setAgentEmail(e.target.value)}
-              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            />
+            <div>
+              <input
+                required
+                type="email"
+                placeholder="Agent Email"
+                value={agentEmail}
+                onChange={(e) => setAgentEmail(e.target.value)}
+                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+              />
+              {agentErrors.agentEmail && (
+                <p className="mt-1 text-xs text-destructive">{agentErrors.agentEmail}</p>
+              )}
+            </div>
             <input
               required
               type="password"
@@ -857,12 +868,21 @@ export default function CourierDashboardPage() {
               onChange={(e) => setAgentPassword(e.target.value)}
               className="h-9 w-full rounded-md border bg-background px-3 text-sm"
             />
-            <input
-              placeholder="Phone"
-              value={agentPhone}
-              onChange={(e) => setAgentPhone(e.target.value)}
-              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            />
+            <div>
+              <input
+                required
+                type="tel"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="Phone (10 digits)"
+                value={agentPhone}
+                onChange={(e) => setAgentPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+              />
+              {agentErrors.agentPhone && (
+                <p className="mt-1 text-xs text-destructive">{agentErrors.agentPhone}</p>
+              )}
+            </div>
             <input
               required
               placeholder="Vehicle Type (e.g. Cargo Van)"
@@ -870,18 +890,14 @@ export default function CourierDashboardPage() {
               onChange={(e) => setAgentVehicle(e.target.value)}
               className="h-9 w-full rounded-md border bg-background px-3 text-sm"
             />
-            <select
-              value={agentHubId}
-              onChange={(e) => setAgentHubId(e.target.value)}
-              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            >
+            <Select value={agentHubId} onChange={(e) => setAgentHubId(e.target.value)}>
               <option value="">Assign Home Hub (Optional)</option>
               {hubsQuery.data?.map((h) => (
                 <option key={h.id} value={h.id}>
                   {h.name} ({h.code})
                 </option>
               ))}
-            </select>
+            </Select>
             <Button type="submit" size="sm" className="w-full" disabled={createAgentMutation.isPending}>
               Create Agent
             </Button>

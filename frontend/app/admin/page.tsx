@@ -7,6 +7,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers';
 import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import type { SubscriptionPlan, Tenant } from '@/lib/types';
 
@@ -332,14 +333,14 @@ export default function SuperAdminPage() {
                     <p className="font-mono text-xs text-muted-foreground">{tenant.slug}</p>
                   </td>
                   <td className="py-3">
-                    <select
+                    <Select
                       value={tenant.planId ?? ''}
                       onChange={(e) => {
                         if (e.target.value) {
                           assignPlanMutation.mutate({ tenantId: tenant.id, planId: e.target.value });
                         }
                       }}
-                      className="h-8 rounded border bg-background px-2 text-xs"
+                      className="h-8 w-auto min-w-[170px] text-xs"
                     >
                       <option value="">No Plan</option>
                       {plansQuery.data?.map((p) => (
@@ -347,7 +348,7 @@ export default function SuperAdminPage() {
                           {p.name} (₹{p.priceMonthly.toLocaleString('en-IN')}/mo)
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </td>
                   <td className="py-3 text-xs text-muted-foreground">
                     {tenant._count?.shipments ?? 0} shipments · {tenant._count?.hubs ?? 0} hubs ·{' '}
