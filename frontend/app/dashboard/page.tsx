@@ -8,6 +8,7 @@ import {
   MapPin,
   Package,
   Plus,
+  Printer,
   QrCode,
   Route,
   Users,
@@ -72,7 +73,13 @@ export default function CourierDashboardPage() {
   const [agentHubId, setAgentHubId] = useState('');
 
   // QR / Route inspection
-  const [qrPreview, setQrPreview] = useState<{ trackingId: string; qrDataUrl: string } | null>(null);
+  const [qrPreview, setQrPreview] = useState<{
+    trackingId: string;
+    trackingUrl: string;
+    qrDataUrl: string;
+    recipientName: string;
+    recipientAddress: string;
+  } | null>(null);
   const [routePreview, setRoutePreview] = useState<{
     trackingId: string;
     totalDistanceKm: number;
@@ -283,13 +290,54 @@ export default function CourierDashboardPage() {
 
   const inspectQr = async (shipmentId: string) => {
     try {
-      const qr = await apiFetch<{ trackingId: string; qrDataUrl: string }>(
-        `/api/shipments/${shipmentId}/qr`,
-      );
+      const qr = await apiFetch<{
+        trackingId: string;
+        trackingUrl: string;
+        qrDataUrl: string;
+        recipientName: string;
+        recipientAddress: string;
+      }>(`/api/shipments/${shipmentId}/qr`);
       setQrPreview(qr);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Failed to load QR');
     }
+  };
+
+  const printQrLabel = () => {
+    if (!qrPreview) return;
+    const win = window.open('', '_blank', 'width=480,height=560');
+    if (!win) {
+      toast.error('Please allow pop-ups to print the shipping label');
+      return;
+    }
+    win.document.write(`
+      <html>
+        <head>
+          <title>Shipping Label - ${qrPreview.trackingId}</title>
+          <style>
+            body { font-family: system-ui, sans-serif; padding: 24px; color: #111; }
+            .label { border: 2px solid #111; border-radius: 10px; padding: 20px; max-width: 360px; margin: 0 auto; }
+            .brand { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #555; }
+            .tracking { font-family: monospace; font-size: 20px; font-weight: 700; margin: 6px 0 12px; }
+            .qr { display: block; width: 180px; height: 180px; margin: 12px auto; }
+            .meta { border-top: 1px dashed #ccc; padding-top: 12px; font-size: 13px; line-height: 1.5; }
+          </style>
+        </head>
+        <body>
+          <div class="label">
+            <div class="brand">Trackora Parcel Label</div>
+            <div class="tracking">${qrPreview.trackingId}</div>
+            <img class="qr" src="${qrPreview.qrDataUrl}" alt="QR ${qrPreview.trackingId}" />
+            <div class="meta">
+              <div><strong>Receiver:</strong> ${qrPreview.recipientName}</div>
+              <div><strong>Address:</strong> ${qrPreview.recipientAddress}</div>
+            </div>
+          </div>
+          <script>window.onload = () => { window.print(); }</script>
+        </body>
+      </html>
+    `);
+    win.document.close();
   };
 
   const inspectRoute = async (shipmentId: string, trackingId: string) => {
@@ -578,23 +626,33 @@ export default function CourierDashboardPage() {
             <div className="grid gap-4 md:grid-cols-2">
               {qrPreview && (
                 <div className="rounded-xl border bg-card p-5 flex items-center justify-between gap-4">
-                  <div>
-                    <p className="font-mono font-semibold">{qrPreview.trackingId}</p>
-                    <p className="text-xs text-muted-foreground">Scan to look up shipment</p>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="mt-2 px-0"
-                      onClick={() => setQrPreview(null)}
-                    >
-                      Dismiss
-                    </Button>
+                  <div className="space-y-1.5">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Shipping QR Label
+                    </p>
+                    <p className="font-mono text-base font-bold">{qrPreview.trackingId}</p>
+                    <p className="text-sm font-medium">{qrPreview.recipientName}</p>
+                    <p className="text-xs text-muted-foreground">{qrPreview.recipientAddress}</p>
+                    <div className="flex items-center gap-2 pt-2">
+                      <Button type="button" size="sm" variant="outline" onClick={printQrLabel}>
+                        <Printer className="mr-1.5 size-3.5" />
+                        Print Label
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setQrPreview(null)}
+                      >
+                        Dismiss
+                      </Button>
+                    </div>
                   </div>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={qrPreview.qrDataUrl}
                     alt={`QR for ${qrPreview.trackingId}`}
-                    className="size-28 rounded border bg-white p-1"
+                    className="size-32 shrink-0 rounded border bg-white p-1"
                   />
                 </div>
               )}

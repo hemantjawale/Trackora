@@ -2,11 +2,11 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { LocateFixed, PackageCheck, QrCode, Truck, Upload } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/components/providers';
-import { QrScannerModal } from '@/components/qr-scanner-modal';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
 import { SHIPMENT_STATUS_LABELS, type Shipment, type ShipmentStatus } from '@/lib/types';
@@ -17,7 +17,6 @@ export default function DeliveryAgentPage() {
   const queryClient = useQueryClient();
 
   const [scanQuery, setScanQuery] = useState('');
-  const [scannerOpen, setScannerOpen] = useState(false);
   const [locationInputs, setLocationInputs] = useState<Record<string, string>>({});
   const [remarksInputs, setRemarksInputs] = useState<Record<string, string>>({});
 
@@ -120,15 +119,23 @@ export default function DeliveryAgentPage() {
           </p>
         </div>
 
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={handleSendGps}
-          disabled={pingLocationMutation.isPending}
-        >
-          <LocateFixed className="mr-1.5 size-4" />
-          Ping Live GPS
-        </Button>
+        <div className="flex items-center gap-2">
+          <Link href="/agent/scan">
+            <Button size="sm">
+              <QrCode className="mr-1.5 size-4" />
+              Scan Parcel
+            </Button>
+          </Link>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleSendGps}
+            disabled={pingLocationMutation.isPending}
+          >
+            <LocateFixed className="mr-1.5 size-4" />
+            Ping Live GPS
+          </Button>
+        </div>
       </div>
 
       {/* QR / Tracking Lookup */}
@@ -136,24 +143,12 @@ export default function DeliveryAgentPage() {
         <QrCode className="size-4 text-muted-foreground" />
         <input
           type="text"
-          placeholder="Scan QR or enter Tracking ID to filter..."
+          placeholder="Filter assigned shipments by Tracking ID..."
           value={scanQuery}
           onChange={(e) => setScanQuery(e.target.value)}
           className="h-8 flex-1 bg-transparent text-sm outline-none"
         />
-        <Button type="button" size="sm" variant="outline" onClick={() => setScannerOpen(true)}>
-          Scan Camera
-        </Button>
       </div>
-
-      <QrScannerModal
-        open={scannerOpen}
-        onClose={() => setScannerOpen(false)}
-        onDetected={(code) => {
-          setScanQuery(code);
-          toast.success(`Scanned ${code}`);
-        }}
-      />
 
       {/* Assigned Shipments */}
       <div className="space-y-4">
