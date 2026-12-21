@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BarChart3,
   ExternalLink,
+  LocateFixed,
   MapPin,
   Package,
   Plus,
@@ -16,6 +17,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
+import { AddressPickerModal, reverseGeocodeCoords } from '@/components/address-picker-modal';
 import { useAuth } from '@/components/providers';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
@@ -39,6 +41,7 @@ export default function CourierDashboardPage() {
 
   // Shipment form
   const [senderName, setSenderName] = useState('');
+  const [senderEmail, setSenderEmail] = useState('');
   const [senderPhone, setSenderPhone] = useState('');
   const [senderAddress, setSenderAddress] = useState('');
   const [recipientName, setRecipientName] = useState('');
@@ -47,6 +50,8 @@ export default function CourierDashboardPage() {
   const [recipientAddress, setRecipientAddress] = useState('');
   const [originHubId, setOriginHubId] = useState('');
   const [destinationHubId, setDestinationHubId] = useState('');
+  const [mapPickerTarget, setMapPickerTarget] = useState<'sender' | 'recipient' | null>(null);
+  const [formErrors, setFormErrors] = useState<Record<string, string>>({});
 
   // Hub form
   const [hubName, setHubName] = useState('');
@@ -117,10 +122,11 @@ export default function CourierDashboardPage() {
         method: 'POST',
         body: JSON.stringify({
           senderName,
+          senderEmail: senderEmail.trim() || null,
           senderPhone,
           senderAddress,
           recipientName,
-          recipientEmail: recipientEmail || null,
+          recipientEmail: recipientEmail.trim() || null,
           recipientPhone,
           recipientAddress,
           originHubId: originHubId || null,
@@ -130,17 +136,71 @@ export default function CourierDashboardPage() {
     onSuccess: (created) => {
       toast.success(`Shipment ${created.trackingId} created`);
       setSenderName('');
+      setSenderEmail('');
       setSenderPhone('');
       setSenderAddress('');
       setRecipientName('');
       setRecipientEmail('');
       setRecipientPhone('');
       setRecipientAddress('');
+      setFormErrors({});
       void queryClient.invalidateQueries({ queryKey: ['shipments'] });
       void queryClient.invalidateQueries({ queryKey: ['analytics-overview'] });
     },
     onError: (err: Error) => toast.error(err.message),
   });
+
+  const validateAndCreateShipment = (e: FormEvent) => {
+    e.preventDefault();
+    const errors: Record<string, string> = {};
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const phoneRegex = /^\d{10}$/;
+
+    if (!phoneRegex.test(senderPhone.trim())) {
+      errors.senderPhone = 'Sender phone must be exactly 10 digits';
+    }
+    if (senderEmail.trim() && !emailRegex.test(senderEmail.trim())) {
+      errors.senderEmail = 'Enter a valid sender email address';
+    }
+    if (!phoneRegex.test(recipientPhone.trim())) {
+      errors.recipientPhone = 'Recipient phone must be exactly 10 digits';
+    }
+    if (recipientEmail.trim() && !emailRegex.test(recipientEmail.trim())) {
+      errors.recipientEmail = 'Enter a valid recipient email address';
+    }
+    if (senderAddress.trim().length < 4) {
+      errors.senderAddress = 'Enter, pick on map, or use live location for sender address';
+    }
+    if (recipientAddress.trim().length < 4) {
+      errors.recipientAddress = 'Enter, pick on map, or use live location for recipient address';
+    }
+
+    setFormErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      toast.error('Please fix the highlighted shipment form errors');
+      return;
+    }
+    createShipmentMutation.mutate();
+  };
+
+  const fillLiveLocation = (target: 'sender' | 'recipient') => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+      toast.error('Geolocation is not supported in this browser');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const resolved = await reverseGeocodeCoords(pos.coords.latitude, pos.coords.longitude);
+        if (target === 'sender') setSenderAddress(resolved);
+        else setRecipientAddress(resolved);
+        toast.success('Live location applied');
+      },
+      () => {
+        toast.error('Unable to read live location. Check browser permissions.');
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
 
   const assignAgentMutation = useMutation({
     mutationFn: (payload: { shipmentId: string; agentId: string }) =>
@@ -333,13 +393,7 @@ export default function CourierDashboardPage() {
       {activeTab === 'shipments' && (
         <div className="space-y-6">
           {/* Create Shipment */}
-          <form
-            onSubmit={(e: FormEvent) => {
-              e.preventDefault();
-              createShipmentMutation.mutate();
-            }}
-            className="rounded-xl border bg-card p-6 space-y-4"
-          >
+          <form onSubmit={validateAndCreateShipment} className="rounded-xl border bg-card p-6 space-y-4">
             <h2 className="font-semibold">Create New Shipment</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <input
@@ -349,20 +403,65 @@ export default function CourierDashboardPage() {
                 onChange={(e) => setSenderName(e.target.value)}
                 className="h-9 rounded-md border bg-background px-3 text-sm"
               />
-              <input
-                required
-                placeholder="Sender Phone"
-                value={senderPhone}
-                onChange={(e) => setSenderPhone(e.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
-              />
-              <input
-                required
-                placeholder="Sender Address"
-                value={senderAddress}
-                onChange={(e) => setSenderAddress(e.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm lg:col-span-2"
-              />
+              <div>
+                <input
+                  type="email"
+                  placeholder="Sender Email (optional)"
+                  value={senderEmail}
+                  onChange={(e) => setSenderEmail(e.target.value)}
+                  className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                />
+                {formErrors.senderEmail && (
+                  <p className="mt-1 text-xs text-destructive">{formErrors.senderEmail}</p>
+                )}
+              </div>
+              <div>
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="Sender Phone (10 digits)"
+                  value={senderPhone}
+                  onChange={(e) => setSenderPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                />
+                {formErrors.senderPhone && (
+                  <p className="mt-1 text-xs text-destructive">{formErrors.senderPhone}</p>
+                )}
+              </div>
+              <div>
+                <div className="flex gap-1.5">
+                  <input
+                    required
+                    placeholder="Sender Address (or Map / Live)"
+                    value={senderAddress}
+                    onChange={(e) => setSenderAddress(e.target.value)}
+                    className="h-9 flex-1 min-w-0 rounded-md border bg-background px-3 text-sm"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    title="Use Live Location"
+                    onClick={() => fillLiveLocation('sender')}
+                  >
+                    <LocateFixed className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    title="Pick on Map"
+                    onClick={() => setMapPickerTarget('sender')}
+                  >
+                    <MapPin className="size-4" />
+                  </Button>
+                </div>
+                {formErrors.senderAddress && (
+                  <p className="mt-1 text-xs text-destructive">{formErrors.senderAddress}</p>
+                )}
+              </div>
 
               <input
                 required
@@ -371,27 +470,67 @@ export default function CourierDashboardPage() {
                 onChange={(e) => setRecipientName(e.target.value)}
                 className="h-9 rounded-md border bg-background px-3 text-sm"
               />
-              <input
-                type="email"
-                placeholder="Recipient Email (notifications)"
-                value={recipientEmail}
-                onChange={(e) => setRecipientEmail(e.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
-              />
-              <input
-                required
-                placeholder="Recipient Phone"
-                value={recipientPhone}
-                onChange={(e) => setRecipientPhone(e.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
-              />
-              <input
-                required
-                placeholder="Recipient Address"
-                value={recipientAddress}
-                onChange={(e) => setRecipientAddress(e.target.value)}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
-              />
+              <div>
+                <input
+                  type="email"
+                  placeholder="Recipient Email (notifications)"
+                  value={recipientEmail}
+                  onChange={(e) => setRecipientEmail(e.target.value)}
+                  className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                />
+                {formErrors.recipientEmail && (
+                  <p className="mt-1 text-xs text-destructive">{formErrors.recipientEmail}</p>
+                )}
+              </div>
+              <div>
+                <input
+                  required
+                  type="tel"
+                  inputMode="numeric"
+                  maxLength={10}
+                  placeholder="Recipient Phone (10 digits)"
+                  value={recipientPhone}
+                  onChange={(e) =>
+                    setRecipientPhone(e.target.value.replace(/\D/g, '').slice(0, 10))
+                  }
+                  className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                />
+                {formErrors.recipientPhone && (
+                  <p className="mt-1 text-xs text-destructive">{formErrors.recipientPhone}</p>
+                )}
+              </div>
+              <div>
+                <div className="flex gap-1.5">
+                  <input
+                    required
+                    placeholder="Recipient Address (or Map / Live)"
+                    value={recipientAddress}
+                    onChange={(e) => setRecipientAddress(e.target.value)}
+                    className="h-9 flex-1 min-w-0 rounded-md border bg-background px-3 text-sm"
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    title="Use Live Location"
+                    onClick={() => fillLiveLocation('recipient')}
+                  >
+                    <LocateFixed className="size-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    title="Pick on Map"
+                    onClick={() => setMapPickerTarget('recipient')}
+                  >
+                    <MapPin className="size-4" />
+                  </Button>
+                </div>
+                {formErrors.recipientAddress && (
+                  <p className="mt-1 text-xs text-destructive">{formErrors.recipientAddress}</p>
+                )}
+              </div>
 
               <select
                 value={originHubId}
@@ -424,6 +563,21 @@ export default function CourierDashboardPage() {
               Create Shipment
             </Button>
           </form>
+
+          <AddressPickerModal
+            open={mapPickerTarget !== null}
+            title={
+              mapPickerTarget === 'sender'
+                ? 'Select Sender Address on Map'
+                : 'Select Recipient Address on Map'
+            }
+            initialAddress={mapPickerTarget === 'sender' ? senderAddress : recipientAddress}
+            onClose={() => setMapPickerTarget(null)}
+            onSelect={(address) => {
+              if (mapPickerTarget === 'sender') setSenderAddress(address);
+              else if (mapPickerTarget === 'recipient') setRecipientAddress(address);
+            }}
+          />
 
           {/* QR or Route Preview Banner */}
           {(qrPreview || routePreview) && (
