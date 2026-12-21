@@ -49,19 +49,19 @@ test('JWT signAccessToken and verifyAccessToken round-trip payload', async () =>
   assert.throws(() => verifyAccessToken('invalid.jwt.token'));
 });
 
-test('TtlCache stores, expires, and invalidates entries by key or prefix', async () => {
+test('HybridCache stores, expires, and invalidates entries by key or prefix', async () => {
   const { appCache } = await import('../src/utils/cache');
 
   appCache.clear();
-  appCache.set('track:TRK-1', { status: 'CREATED' }, 5000);
-  assert.deepEqual(appCache.get('track:TRK-1'), { status: 'CREATED' });
+  await appCache.setJson('track:TRK-1', { status: 'CREATED' }, 5000);
+  assert.deepEqual(await appCache.getJson('track:TRK-1'), { status: 'CREATED' });
 
-  appCache.set('analytics:t1', { total: 10 }, 5000);
-  appCache.delPrefix('analytics:');
-  assert.equal(appCache.get('analytics:t1'), null);
+  await appCache.setJson('analytics:t1', { total: 10 }, 5000);
+  await appCache.delPrefix('analytics:');
+  assert.equal(await appCache.getJson('analytics:t1'), null);
 
-  appCache.set('expired:key', 'old', -10);
-  assert.equal(appCache.get('expired:key'), null);
+  await appCache.setJson('expired:key', 'old', -10);
+  assert.equal(await appCache.getJson('expired:key'), null);
 });
 
 test('resolveTenantId enforces tenant isolation for non-super-admin users', async () => {

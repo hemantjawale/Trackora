@@ -7,6 +7,7 @@ import pinoHttp from 'pino-http';
 import { checkDatabaseConnection } from './config/db';
 import { env } from './config/env';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler';
+import { appCache } from './utils/cache';
 import { adminRouter } from './modules/admin/admin.routes';
 import { agentRouter } from './modules/agents/agents.routes';
 import { analyticsRouter } from './modules/analytics/analytics.routes';
@@ -81,6 +82,7 @@ export function createApp() {
         service: 'trackora-backend',
         status: 'ok',
         database: dbConnected ? 'connected' : 'disconnected',
+        cache: appCache.getBackendName(),
         timestamp: new Date().toISOString(),
       },
     });

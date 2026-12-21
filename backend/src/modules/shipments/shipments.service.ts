@@ -225,7 +225,7 @@ export async function createShipment(
     }),
   ]);
 
-  appCache.del(`analytics:${tenantId}`);
+  await appCache.del(`analytics:${tenantId}`);
   return shipment;
 }
 
@@ -408,8 +408,10 @@ export async function updateShipmentStatus(
     }),
   ]);
 
-  appCache.del(`track:${shipment.trackingId}`);
-  appCache.del(`analytics:${tenantId}`);
+  await Promise.all([
+    appCache.del(`track:${shipment.trackingId}`),
+    appCache.del(`analytics:${tenantId}`),
+  ]);
 
   return updated;
 }

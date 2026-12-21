@@ -12,7 +12,7 @@ analyticsRouter.get('/overview', async (req, res, next) => {
   try {
     const tenantId = resolveTenantId(req.auth!, req.query.tenantId as string | undefined);
     const cacheKey = `analytics:${tenantId}`;
-    const cached = appCache.get<Record<string, unknown>>(cacheKey);
+    const cached = await appCache.getJson<Record<string, unknown>>(cacheKey);
     if (cached) {
       res.status(200).json({ success: true, data: cached });
       return;
@@ -68,7 +68,7 @@ analyticsRouter.get('/overview', async (req, res, next) => {
       recentShipments,
     };
 
-    appCache.set(cacheKey, payload, 15_000);
+    await appCache.setJson(cacheKey, payload, 15_000);
 
     res.status(200).json({
       success: true,

@@ -7,7 +7,7 @@ export const trackingRouter = Router();
 
 async function fetchPublicTrackingData(trackingId: string) {
   const cacheKey = `track:${trackingId}`;
-  const cached = appCache.get<Record<string, unknown>>(cacheKey);
+  const cached = await appCache.getJson<Record<string, unknown>>(cacheKey);
   if (cached) {
     return cached;
   }
@@ -59,7 +59,7 @@ async function fetchPublicTrackingData(trackingId: string) {
     throw new AppError(404, `No shipment found with tracking ID ${trackingId}`, 'TRACKING_NOT_FOUND');
   }
 
-  appCache.set(cacheKey, shipment, 10_000);
+  await appCache.setJson(cacheKey, shipment, 10_000);
   return shipment;
 }
 

@@ -25,6 +25,7 @@ Trackora is a full-stack multi-tenant Courier Tracking SaaS platform built with 
 2. **Hub-to-Hub Route Optimization & ETA Prediction**: Dijkstra shortest-path routing (`src/utils/routing.ts`) over tenant hubs using Haversine coordinates, automatically calculating total distance and estimated delivery hours.
 3. **Barcode / QR Code Generation & Lookup**: Each shipment generates a QR payload (`GET /api/shipments/:id/qr`) renderable in the Courier Console, paired with quick tracking lookup in the Agent Portal.
 4. **Mobile-Friendly Delivery Agent Interface**: Responsive `/agent` portal with 1-tap status updates, geolocation GPS ping, and Proof of Delivery upload.
+5. **Redis Caching**: `ioredis` caching for public tracking (`/api/track/:tracking_id`) and analytics (`/api/analytics/overview`) via `REDIS_URL`, with automatic in-memory TTL fallback when `REDIS_URL` is unset.
 
 ---
 
