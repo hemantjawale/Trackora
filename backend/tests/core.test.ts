@@ -97,14 +97,37 @@ test('Zod shipment schemas validate 7-state lifecycle and reject invalid statuse
 
   const validShipment = createShipmentSchema.safeParse({
     senderName: 'TechGear',
-    senderPhone: '+91-9820011223',
+    senderEmail: 'dispatch@techgear.in',
+    senderPhone: '9820011223',
     senderAddress: 'Mumbai',
     recipientName: 'Priya',
-    recipientPhone: '+91-9765432100',
+    recipientEmail: 'priya@example.com',
+    recipientPhone: '9765432100',
     recipientAddress: 'Pune',
     weightKg: 1.5,
   });
   assert.equal(validShipment.success, true);
+
+  const invalidPhoneShipment = createShipmentSchema.safeParse({
+    senderName: 'TechGear',
+    senderPhone: '12345',
+    senderAddress: 'Mumbai',
+    recipientName: 'Priya',
+    recipientPhone: '9765432100',
+    recipientAddress: 'Pune',
+  });
+  assert.equal(invalidPhoneShipment.success, false);
+
+  const invalidEmailShipment = createShipmentSchema.safeParse({
+    senderName: 'TechGear',
+    senderEmail: 'not-an-email',
+    senderPhone: '9820011223',
+    senderAddress: 'Mumbai',
+    recipientName: 'Priya',
+    recipientPhone: '9765432100',
+    recipientAddress: 'Pune',
+  });
+  assert.equal(invalidEmailShipment.success, false);
 
   const validStatus = updateShipmentStatusSchema.safeParse({
     status: 'OUT_FOR_DELIVERY',

@@ -10,14 +10,19 @@ export const shipmentStatusEnum = z.enum([
   'FAILED_RETRY_RETURNED',
 ]);
 
+const phone10DigitSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{10}$/, 'Phone number must be exactly 10 digits');
+
 export const createShipmentSchema = z.object({
   senderName: z.string().trim().min(2).max(120),
-  senderEmail: z.string().trim().email().optional().nullable(),
-  senderPhone: z.string().trim().min(6).max(25),
+  senderEmail: z.string().trim().email('Invalid sender email address').optional().nullable(),
+  senderPhone: phone10DigitSchema,
   senderAddress: z.string().trim().min(4).max(300),
   recipientName: z.string().trim().min(2).max(120),
-  recipientEmail: z.string().trim().email().optional().nullable(),
-  recipientPhone: z.string().trim().min(6).max(25),
+  recipientEmail: z.string().trim().email('Invalid recipient email address').optional().nullable(),
+  recipientPhone: phone10DigitSchema,
   recipientAddress: z.string().trim().min(4).max(300),
   originHubId: z.string().cuid().optional().nullable(),
   destinationHubId: z.string().cuid().optional().nullable(),
