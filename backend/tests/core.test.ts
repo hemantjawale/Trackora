@@ -164,6 +164,20 @@ test('Zod shipment schemas validate 7-state lifecycle and reject invalid statuse
   );
 });
 
+test('Shipment status transition rules return valid next states and reject invalid jumps', async () => {
+  const { getValidNextStatuses, isValidStatusTransition } = await import(
+    '../src/utils/shipmentTransitions'
+  );
+
+  assert.deepEqual(getValidNextStatuses('OUT_FOR_DELIVERY'), [
+    'DELIVERED',
+    'FAILED_RETRY_RETURNED',
+  ]);
+  assert.deepEqual(getValidNextStatuses('DELIVERED'), []);
+  assert.equal(isValidStatusTransition('CREATED', 'PICKED_UP'), true);
+  assert.equal(isValidStatusTransition('CREATED', 'DELIVERED'), false);
+});
+
 test('Express app serves /api/health, returns 401 on protected routes, and 404 on unknown routes', async () => {
   const { createApp } = await import('../src/app');
   const app = createApp();

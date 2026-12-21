@@ -2,14 +2,21 @@ import crypto from 'node:crypto';
 import QRCode from 'qrcode';
 import type { z } from 'zod';
 import { prisma } from '../../config/db';
+import { env } from '../../config/env';
 import type { ShipmentStatus } from '../../generated/prisma/enums';
 import type { AuthContext } from '../../middleware/auth';
 import { recordAuditLog } from '../../utils/audit';
 import { appCache } from '../../utils/cache';
 import { AppError } from '../../utils/errors';
 import { optimizeHubRoute } from '../../utils/routing';
+import { getValidNextStatuses, isValidStatusTransition } from '../../utils/shipmentTransitions';
 import { sendShipmentStatusNotifications } from '../notifications/notifications.service';
 import type { createShipmentSchema, updateShipmentStatusSchema } from './shipments.schema';
+
+function buildPublicTrackingUrl(trackingId: string): string {
+  const baseUrl = env.CORS_ORIGIN.split(',')[0].trim().replace(/\/$/, '');
+  return `${baseUrl}/track/${encodeURIComponent(trackingId)}`;
+}
 
 function generateTrackingId(): string {
   const token = crypto.randomBytes(4).toString('hex').toUpperCase();
@@ -152,11 +159,7 @@ export async function createShipment(
     : new Date(Date.now() + predictedHours * 3600 * 1000);
 
   const trackingId = generateTrackingId();
-  const qrCodePayload = JSON.stringify({
-    trackingId,
-    tenantId,
-    recipient: input.recipientName,
-  });
+  const qrCodePayload = buildPublicTrackingUrl(trackingId);
 
   const shipment = await prisma.$transaction(async (tx) => {
     const created = await tx.shipment.create({
@@ -341,6 +344,14 @@ export async function updateShipmentStatus(
     }
   }
 
+  if (!isValidStatusTransition(shipment.currentStatus, input.status)) {
+    throw new AppError(
+      400,
+      `Invalid status transition from ${shipment.currentStatus} to ${input.status}`,
+      'INVALID_STATUS_TRANSITION',
+    );
+  }
+
   if (input.hubId) {
     const hub = await prisma.hub.findFirst({ where: { id: input.hubId, tenantId } });
     if (!hub) throw new AppError(404, 'Hub not found in tenant', 'HUB_NOT_FOUND');
@@ -456,19 +467,57 @@ export async function attachProofOfDelivery(
 export async function getShipmentQrCode(tenantId: string, shipmentId: string) {
   const shipment = await prisma.shipment.findFirst({
     where: { id: shipmentId, tenantId },
-    select: { id: true, trackingId: true, qrCodePayload: true },
+    select: {
+      id: true,
+      trackingId: true,
+      qrCodePayload: true,
+      recipientName: true,
+      recipientAddress: true,
+    },
   });
   if (!shipment) {
     throw new AppError(404, 'Shipment not found', 'SHIPMENT_NOT_FOUND');
   }
 
-  const payload = shipment.qrCodePayload || shipment.trackingId;
-  const qrDataUrl = await QRCode.toDataURL(payload, { width: 256, margin: 2 });
+  const trackingUrl = buildPublicTrackingUrl(shipment.trackingId);
+  const payload = shipment.qrCodePayload || trackingUrl;
+  const qrDataUrl = await QRCode.toDataURL(payload, { width: 280, margin: 2 });
 
   return {
     trackingId: shipment.trackingId,
+    trackingUrl,
     payload,
     qrDataUrl,
+    recipientName: shipment.recipientName,
+    recipientAddress: shipment.recipientAddress,
+  };
+}
+
+export async function lookupShipmentByTrackingId(tenantId: string, rawTrackingId: string) {
+  const trackingId = rawTrackingId.trim().toUpperCase();
+  const shipment = await prisma.shipment.findFirst({
+    where: { trackingId, tenantId },
+    include: {
+      originHub: { select: { id: true, name: true, code: true, city: true } },
+      currentHub: { select: { id: true, name: true, code: true, city: true } },
+      destinationHub: { select: { id: true, name: true, code: true, city: true } },
+      assignedAgent: {
+        select: {
+          id: true,
+          vehicleType: true,
+          user: { select: { id: true, name: true, phone: true } },
+        },
+      },
+    },
+  });
+
+  if (!shipment) {
+    throw new AppError(404, 'Shipment not found', 'SHIPMENT_NOT_FOUND');
+  }
+
+  return {
+    shipment,
+    validNextStatuses: getValidNextStatuses(shipment.currentStatus),
   };
 }
 

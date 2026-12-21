@@ -11,6 +11,7 @@ import {
   getShipmentById,
   getShipmentQrCode,
   listShipments,
+  lookupShipmentByTrackingId,
   updateShipmentStatus,
 } from './shipments.service';
 
@@ -129,6 +130,16 @@ export async function getRouteHandler(req: Request, res: Response, next: NextFun
   try {
     const tenantId = resolveTenantId(req.auth!, req.query.tenantId as string | undefined);
     const data = await getOptimizedRouteForShipment(tenantId, String(req.params.id));
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function lookupByTrackingIdHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const tenantId = resolveTenantId(req.auth!, req.query.tenantId as string | undefined);
+    const data = await lookupShipmentByTrackingId(tenantId, String(req.params.trackingId));
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);

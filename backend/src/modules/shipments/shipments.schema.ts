@@ -47,3 +47,7 @@ export const updateShipmentStatusSchema = z.object({
   longitude: z.number().min(-180).max(180).optional().nullable(),
   remarks: z.string().trim().max(500).optional().nullable(),
 });
+
+export const trackingIdParamSchema = z.object({
+  trackingId: z.string().trim().min(3).max(60),
+});

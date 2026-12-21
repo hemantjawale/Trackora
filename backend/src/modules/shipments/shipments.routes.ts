@@ -10,6 +10,7 @@ import {
   getRouteHandler,
   getShipmentHandler,
   listShipmentsHandler,
+  lookupByTrackingIdHandler,
   updateStatusHandler,
   uploadPodHandler,
 } from './shipments.controller';
@@ -17,6 +18,7 @@ import {
   assignAgentSchema,
   assignHubSchema,
   createShipmentSchema,
+  trackingIdParamSchema,
   updateShipmentStatusSchema,
 } from './shipments.schema';
 
@@ -25,6 +27,12 @@ export const shipmentRouter = Router();
 shipmentRouter.use(authenticate, requireTenantScope);
 
 shipmentRouter.get('/', listShipmentsHandler);
+shipmentRouter.get(
+  '/lookup/:trackingId',
+  authorizeRoles('SUPER_ADMIN', 'TENANT_ADMIN', 'DELIVERY_AGENT'),
+  validate({ params: trackingIdParamSchema }),
+  lookupByTrackingIdHandler,
+);
 shipmentRouter.post(
   '/',
   authorizeRoles('SUPER_ADMIN', 'TENANT_ADMIN'),
@@ -56,5 +64,9 @@ shipmentRouter.post(
   uploadPodMiddleware.single('file'),
   uploadPodHandler,
 );
-shipmentRouter.get('/:id/qr', getQrCodeHandler);
+shipmentRouter.get(
+  '/:id/qr',
+  authorizeRoles('SUPER_ADMIN', 'TENANT_ADMIN', 'DELIVERY_AGENT'),
+  getQrCodeHandler,
+);
 shipmentRouter.get('/:id/route', getRouteHandler);
