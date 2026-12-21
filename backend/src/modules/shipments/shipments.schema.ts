@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phone10DigitSchema } from '../../utils/validators';
 
 export const shipmentStatusEnum = z.enum([
   'CREATED',
@@ -9,11 +10,6 @@ export const shipmentStatusEnum = z.enum([
   'DELIVERED',
   'FAILED_RETRY_RETURNED',
 ]);
-
-const phone10DigitSchema = z
-  .string()
-  .trim()
-  .regex(/^\d{10}$/, 'Phone number must be exactly 10 digits');
 
 export const createShipmentSchema = z.object({
   senderName: z.string().trim().min(2).max(120),

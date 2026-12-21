@@ -415,6 +415,14 @@ export async function attachProofOfDelivery(
     throw new AppError(404, 'Shipment not found', 'SHIPMENT_NOT_FOUND');
   }
 
+  if (shipment.currentStatus !== 'DELIVERED') {
+    throw new AppError(
+      400,
+      'Proof of delivery can only be uploaded once the shipment is DELIVERED',
+      'POD_REQUIRES_DELIVERED',
+    );
+  }
+
   if (auth.role === 'DELIVERY_AGENT') {
     const agent = await prisma.agent.findUnique({ where: { userId: auth.userId } });
     if (!agent || shipment.assignedAgentId !== agent.id) {

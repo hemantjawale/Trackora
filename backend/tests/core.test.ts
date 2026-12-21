@@ -140,6 +140,28 @@ test('Zod shipment schemas validate 7-state lifecycle and reject invalid statuse
     location: 'Pune',
   });
   assert.equal(invalidStatus.success, false);
+
+  const { createAgentSchema } = await import('../src/modules/agents/agents.schema');
+  assert.equal(
+    createAgentSchema.safeParse({
+      name: 'Rohan',
+      email: 'rohan@swiftline.io',
+      password: 'Password123!',
+      phone: '9890044556',
+      vehicleType: 'Van',
+    }).success,
+    true,
+  );
+  assert.equal(
+    createAgentSchema.safeParse({
+      name: 'Rohan',
+      email: 'rohan@swiftline.io',
+      password: 'Password123!',
+      phone: '12345',
+      vehicleType: 'Van',
+    }).success,
+    false,
+  );
 });
 
 test('Express app serves /api/health, returns 401 on protected routes, and 404 on unknown routes', async () => {

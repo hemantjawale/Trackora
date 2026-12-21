@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { phone10DigitSchema } from '../../utils/validators';
 
 export const createPlanSchema = z.object({
   name: z.string().trim().min(2).max(80),
@@ -30,7 +31,7 @@ export const createTenantSchema = z.object({
     .min(2)
     .max(60),
   contactEmail: z.string().trim().email(),
-  contactPhone: z.string().trim().max(25).optional(),
+  contactPhone: phone10DigitSchema.optional(),
   address: z.string().trim().max(250).optional(),
   planId: z.string().cuid().optional(),
   adminName: z.string().trim().min(2).max(100),
@@ -41,7 +42,7 @@ export const createTenantSchema = z.object({
 export const updateTenantSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   contactEmail: z.string().trim().email().optional(),
-  contactPhone: z.string().trim().max(25).optional().nullable(),
+  contactPhone: phone10DigitSchema.optional().nullable(),
   address: z.string().trim().max(250).optional().nullable(),
   isActive: z.boolean().optional(),
   planId: z.string().cuid().optional().nullable(),

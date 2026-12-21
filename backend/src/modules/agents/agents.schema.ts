@@ -1,10 +1,11 @@
 import { z } from 'zod';
+import { phone10DigitSchema } from '../../utils/validators';
 
 export const createAgentSchema = z.object({
   name: z.string().trim().min(2).max(100),
-  email: z.string().trim().email(),
+  email: z.string().trim().email('Invalid agent email address'),
   password: z.string().min(8).max(100),
-  phone: z.string().trim().min(6).max(20).optional(),
+  phone: phone10DigitSchema.optional(),
   hubId: z.string().cuid().optional().nullable(),
   vehicleType: z.string().trim().min(2).max(40).default('Van'),
   vehicleNumber: z.string().trim().max(30).optional().nullable(),
