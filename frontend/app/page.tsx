@@ -26,13 +26,6 @@ const fadeUp = {
   transition: { duration: 0.4, ease: 'easeOut' as const },
 };
 
-const STATS = [
-  { label: 'Shipments Tracked', value: '120K+' },
-  { label: 'Active Courier Tenants', value: '85+' },
-  { label: 'Connected Sorting Hubs', value: '340+' },
-  { label: 'On-Time Delivery SLA', value: '99.4%' },
-];
-
 const FEATURES = [
   {
     icon: Shield,
@@ -214,27 +207,6 @@ export default function HomePage() {
               TRK-DEMO-1001
             </button>
           </div>
-        </motion.section>
-
-        {/* Platform Statistics Section */}
-        <motion.section
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.4 }}
-          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
-        >
-          {STATS.map((stat) => (
-            <div
-              key={stat.label}
-              className="rounded-2xl border bg-card p-6 shadow-xs transition hover:shadow-md"
-            >
-              <p className="text-3xl font-bold tracking-tight">{stat.value}</p>
-              <p className="mt-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                {stat.label}
-              </p>
-            </div>
-          ))}
         </motion.section>
 
         {/* Feature Cards */}
