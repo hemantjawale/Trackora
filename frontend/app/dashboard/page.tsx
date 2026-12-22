@@ -11,6 +11,7 @@ import {
   Printer,
   QrCode,
   Route,
+  Truck,
   Users,
   Warehouse,
 } from 'lucide-react';
@@ -934,10 +935,19 @@ export default function CourierDashboardPage() {
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               const errs: Record<string, string> = {};
+              if (agentName.trim().length < 2) {
+                errs.agentName = 'Agent name must be at least 2 characters';
+              }
               const emailErr = validateEmailField(agentEmail, true);
               if (emailErr) errs.agentEmail = emailErr;
+              if (agentPassword.length < 8) {
+                errs.agentPassword = 'Password must be at least 8 characters';
+              }
               const phoneErr = validatePhoneField(agentPhone, 'Agent phone');
               if (phoneErr) errs.agentPhone = phoneErr;
+              if (agentVehicle.trim().length < 2) {
+                errs.agentVehicle = 'Vehicle type is required';
+              }
               setAgentErrors(errs);
               if (Object.keys(errs).length > 0) {
                 toast.error('Please fix the agent form validation errors');
@@ -945,21 +955,40 @@ export default function CourierDashboardPage() {
               }
               createAgentMutation.mutate();
             }}
-            className="rounded-xl border bg-card p-6 space-y-3 h-fit"
+            className="rounded-xl border bg-card p-6 space-y-4 h-fit shadow-xs"
           >
-            <h2 className="font-semibold">Add Delivery Agent</h2>
-            <input
-              required
-              placeholder="Agent Name"
-              value={agentName}
-              onChange={(e) => setAgentName(e.target.value)}
-              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            />
             <div>
+              <h2 className="font-semibold">Add Delivery Agent</h2>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                Create an agent account and assign a home sorting hub.
+              </p>
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Full Name</label>
+              <input
+                required
+                placeholder="e.g. Rohan Kulkarni"
+                value={agentName}
+                onChange={(e) => {
+                  setAgentName(e.target.value);
+                  if (agentErrors.agentName) {
+                    setAgentErrors((prev) => ({ ...prev, agentName: '' }));
+                  }
+                }}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              />
+              {agentErrors.agentName && (
+                <p className="text-xs text-destructive">{agentErrors.agentName}</p>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Email Address</label>
               <input
                 required
                 type="email"
-                placeholder="Agent Email (e.g. agent@domain.com)"
+                placeholder="agent@swiftline.io"
                 value={agentEmail}
                 onChange={(e) => {
                   const val = e.target.value;
@@ -969,75 +998,159 @@ export default function CourierDashboardPage() {
                     agentEmail: val.trim() ? validateEmailField(val, true) : '',
                   }));
                 }}
-                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
               />
               {agentErrors.agentEmail && (
-                <p className="mt-1 text-xs text-destructive">{agentErrors.agentEmail}</p>
+                <p className="text-xs text-destructive">{agentErrors.agentEmail}</p>
               )}
             </div>
-            <input
-              required
-              type="password"
-              placeholder="Password"
-              value={agentPassword}
-              onChange={(e) => setAgentPassword(e.target.value)}
-              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            />
-            <div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Password</label>
+              <input
+                required
+                type="password"
+                placeholder="Min 8 characters"
+                value={agentPassword}
+                onChange={(e) => {
+                  setAgentPassword(e.target.value);
+                  if (agentErrors.agentPassword) {
+                    setAgentErrors((prev) => ({ ...prev, agentPassword: '' }));
+                  }
+                }}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              />
+              {agentErrors.agentPassword && (
+                <p className="text-xs text-destructive">{agentErrors.agentPassword}</p>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">
+                Phone Number (10 digits)
+              </label>
               <input
                 required
                 type="tel"
                 inputMode="numeric"
                 maxLength={10}
-                placeholder="Phone (10 digits)"
+                placeholder="9890044556"
                 value={agentPhone}
                 onChange={(e) =>
                   handlePhoneChange(e.target.value, setAgentPhone, setAgentErrors, 'agentPhone')
                 }
-                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
               />
               {agentErrors.agentPhone && (
-                <p className="mt-1 text-xs text-destructive">{agentErrors.agentPhone}</p>
+                <p className="text-xs text-destructive">{agentErrors.agentPhone}</p>
               )}
             </div>
-            <input
-              required
-              placeholder="Vehicle Type (e.g. Cargo Van)"
-              value={agentVehicle}
-              onChange={(e) => setAgentVehicle(e.target.value)}
-              className="h-9 w-full rounded-md border bg-background px-3 text-sm"
-            />
-            <Select value={agentHubId} onChange={(e) => setAgentHubId(e.target.value)}>
-              <option value="">Assign Home Hub (Optional)</option>
-              {hubsQuery.data?.map((h) => (
-                <option key={h.id} value={h.id}>
-                  {h.name} ({h.code})
-                </option>
-              ))}
-            </Select>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">Vehicle Type</label>
+              <input
+                required
+                placeholder="e.g. Cargo Van"
+                value={agentVehicle}
+                onChange={(e) => {
+                  setAgentVehicle(e.target.value);
+                  if (agentErrors.agentVehicle) {
+                    setAgentErrors((prev) => ({ ...prev, agentVehicle: '' }));
+                  }
+                }}
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+              />
+              {agentErrors.agentVehicle && (
+                <p className="text-xs text-destructive">{agentErrors.agentVehicle}</p>
+              )}
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground">
+                Home Hub (Optional)
+              </label>
+              <Select value={agentHubId} onChange={(e) => setAgentHubId(e.target.value)}>
+                <option value="">Unassigned</option>
+                {hubsQuery.data?.map((h) => (
+                  <option key={h.id} value={h.id}>
+                    {h.name} ({h.code})
+                  </option>
+                ))}
+              </Select>
+            </div>
+
             <Button type="submit" size="sm" className="w-full" disabled={createAgentMutation.isPending}>
-              Create Agent
+              <Plus className="mr-1.5 size-4" />
+              {createAgentMutation.isPending ? 'Creating Agent...' : 'Create Agent'}
             </Button>
           </form>
 
-          <div className="lg:col-span-2 grid gap-4 sm:grid-cols-2">
-            {agentsQuery.data?.map((agent) => (
-              <div key={agent.id} className="rounded-xl border bg-card p-5">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-semibold">{agent.user.name}</h3>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-400">
-                    {agent.isAvailable ? 'Available' : 'Busy'}
-                  </span>
+          <div className="lg:col-span-2 grid gap-4 sm:grid-cols-2 h-fit">
+            {agentsQuery.data?.map((agent) => {
+              const initials = agent.user.name
+                .split(' ')
+                .map((p) => p[0])
+                .join('')
+                .slice(0, 2)
+                .toUpperCase();
+              return (
+                <div
+                  key={agent.id}
+                  className="rounded-xl border bg-card p-5 shadow-xs space-y-4 transition hover:shadow-md"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-full border bg-muted font-semibold text-xs">
+                        {initials || 'AG'}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="font-semibold text-base truncate">{agent.user.name}</h3>
+                        <p className="text-xs text-muted-foreground truncate">{agent.user.email}</p>
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                        agent.isAvailable
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                          : 'bg-muted text-muted-foreground'
+                      }`}
+                    >
+                      {agent.isAvailable ? 'Available' : 'Busy'}
+                    </span>
+                  </div>
+
+                  {/* Two distinct Vehicle and Hub boxes */}
+                  <div className="grid grid-cols-2 gap-2.5">
+                    <div className="rounded-lg border bg-muted/40 p-3">
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Truck className="size-3.5" />
+                        Vehicle
+                      </p>
+                      <p className="mt-1 text-sm font-medium truncate">{agent.vehicleType}</p>
+                    </div>
+                    <div className="rounded-lg border bg-muted/40 p-3">
+                      <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                        <Warehouse className="size-3.5" />
+                        Home Hub
+                      </p>
+                      <p className="mt-1 text-sm font-medium truncate">
+                        {agent.hub?.name ?? 'Unassigned'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between border-t pt-3 text-xs">
+                    <span className="text-muted-foreground flex items-center gap-1.5">
+                      <Package className="size-3.5" />
+                      Assigned Shipments
+                    </span>
+                    <span className="rounded-md border bg-muted/60 px-2 py-0.5 font-mono font-semibold">
+                      {agent._count?.shipments ?? 0}
+                    </span>
+                  </div>
                 </div>
-                <p className="text-xs text-muted-foreground mt-1">{agent.user.email}</p>
-                <p className="text-xs text-muted-foreground mt-2">
-                  Vehicle: {agent.vehicleType} · Hub: {agent.hub?.name ?? 'Unassigned'}
-                </p>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Assigned Shipments: {agent._count?.shipments ?? 0}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
