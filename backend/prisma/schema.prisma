@@ -95,11 +95,27 @@ model User {
   tenant            Tenant?         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   agentProfile      Agent?
   customerShipments Shipment[]      @relation("CustomerShipments")
-  updatedEvents     ShipmentEvent[] @relation("UpdatedByUser")
+  updatedEvents     ShipmentEvent[]    @relation("UpdatedByUser")
   auditLogs         AuditLog[]
+  passwordResetOtps PasswordResetOtp[]
 
   @@index([tenantId, role])
   @@map("users")
+}
+
+model PasswordResetOtp {
+  id        String    @id @default(cuid())
+  userId    String
+  otpHash   String
+  expiresAt DateTime
+  usedAt    DateTime?
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("password_reset_otps")
 }
 
 model Hub {

@@ -178,6 +178,32 @@ test('Shipment status transition rules return valid next states and reject inval
   assert.equal(isValidStatusTransition('CREATED', 'DELIVERED'), false);
 });
 
+test('Forgot and reset password schemas validate 6-digit OTP and password length', async () => {
+  const { forgotPasswordSchema, resetPasswordSchema } = await import(
+    '../src/modules/auth/auth.schema'
+  );
+
+  assert.equal(forgotPasswordSchema.safeParse({ email: 'user@trackora.io' }).success, true);
+  assert.equal(forgotPasswordSchema.safeParse({ email: 'bad-email' }).success, false);
+
+  assert.equal(
+    resetPasswordSchema.safeParse({
+      email: 'user@trackora.io',
+      otp: '123456',
+      newPassword: 'NewPassword123!',
+    }).success,
+    true,
+  );
+  assert.equal(
+    resetPasswordSchema.safeParse({
+      email: 'user@trackora.io',
+      otp: '123',
+      newPassword: 'NewPassword123!',
+    }).success,
+    false,
+  );
+});
+
 test('Express app serves /api/health, returns 401 on protected routes, and 404 on unknown routes', async () => {
   const { createApp } = await import('../src/app');
   const app = createApp();

@@ -1,27 +1,6 @@
-import nodemailer, { type Transporter } from 'nodemailer';
 import { prisma } from '../../config/db';
-import { env } from '../../config/env';
 import type { ShipmentStatus } from '../../generated/prisma/enums';
-
-let cachedTransporter: Transporter | null = null;
-
-function getTransporter(): Transporter | null {
-  if (!env.SMTP_HOST || !env.SMTP_USER || !env.SMTP_PASS) {
-    return null;
-  }
-  if (!cachedTransporter) {
-    cachedTransporter = nodemailer.createTransport({
-      host: env.SMTP_HOST,
-      port: env.SMTP_PORT,
-      secure: env.SMTP_PORT === 465,
-      auth: {
-        user: env.SMTP_USER,
-        pass: env.SMTP_PASS,
-      },
-    });
-  }
-  return cachedTransporter;
-}
+import { sendEmail } from '../../utils/mailer';
 
 const STATUS_LABELS: Record<ShipmentStatus, string> = {
   CREATED: 'Created',
@@ -48,54 +27,26 @@ export async function sendShipmentStatusNotifications(params: {
   const message = `Hi ${params.recipientName}, your shipment (${params.trackingId}) status is now "${statusLabel}" at ${params.location}.`;
 
   if (params.recipientEmail) {
-    const transporter = getTransporter();
-    if (transporter) {
-      try {
-        const info = await transporter.sendMail({
-          from: env.SMTP_FROM,
-          to: params.recipientEmail,
-          subject,
-          text: message,
-        });
-        await prisma.notificationLog.create({
-          data: {
-            tenantId: params.tenantId,
-            shipmentId: params.shipmentId,
-            channel: 'EMAIL',
-            recipient: params.recipientEmail,
-            subject,
-            message,
-            status: 'SENT',
-            previewUrl: nodemailer.getTestMessageUrl(info) || null,
-          },
-        });
-      } catch (err) {
-        console.error('Email notification failed:', err);
-        await prisma.notificationLog.create({
-          data: {
-            tenantId: params.tenantId,
-            shipmentId: params.shipmentId,
-            channel: 'EMAIL',
-            recipient: params.recipientEmail,
-            subject,
-            message,
-            status: 'FAILED',
-          },
-        });
-      }
-    } else {
-      await prisma.notificationLog.create({
-        data: {
-          tenantId: params.tenantId,
-          shipmentId: params.shipmentId,
-          channel: 'EMAIL',
-          recipient: params.recipientEmail,
-          subject,
-          message,
-          status: 'SIMULATED',
-        },
-      });
-    }
+    const emailResult = await sendEmail({
+      toEmail: params.recipientEmail,
+      toName: params.recipientName,
+      subject,
+      text: message,
+      html: `<p>Hi <strong>${params.recipientName}</strong>,</p><p>Your shipment (<code>${params.trackingId}</code>) status is now <strong>${statusLabel}</strong> at ${params.location}.</p>`,
+    });
+
+    await prisma.notificationLog.create({
+      data: {
+        tenantId: params.tenantId,
+        shipmentId: params.shipmentId,
+        channel: 'EMAIL',
+        recipient: params.recipientEmail,
+        subject,
+        message,
+        status: emailResult.status,
+        previewUrl: emailResult.previewUrl ?? null,
+      },
+    });
   }
 
   if (params.recipientPhone) {
