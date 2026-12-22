@@ -2,9 +2,126 @@
 
 import { Bot, Send, Sparkles, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useState, type FormEvent } from 'react';
+import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
+
+function renderInlineMarkdown(text: string): ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-semibold text-foreground">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      return (
+        <code key={idx} className="rounded bg-background/80 px-1 py-0.5 font-mono text-[10px]">
+          {part.slice(1, -1)}
+        </code>
+      );
+    }
+    return <Fragment key={idx}>{part}</Fragment>;
+  });
+}
+
+function FormattedMessage({ content }: { content: string }) {
+  const lines = content.split('\n');
+  const blocks: ReactNode[] = [];
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i].trim();
+
+    if (!line) {
+      i++;
+      continue;
+    }
+
+    // Markdown table block
+    if (line.startsWith('|') && line.endsWith('|')) {
+      const tableLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        tableLines.push(lines[i].trim());
+        i++;
+      }
+      const rows = tableLines
+        .filter((l) => !/^\|[\s:-]+\|$/.test(l.replace(/\|[\s:-]+/g, '|---')))
+        .map((l) =>
+          l
+            .slice(1, -1)
+            .split('|')
+            .map((cell) => cell.trim()),
+        );
+
+      if (rows.length > 0) {
+        const [header, ...body] = rows;
+        blocks.push(
+          <div key={`tbl-${i}`} className="overflow-x-auto rounded-lg border bg-background/70">
+            <table className="w-full border-collapse text-[11px]">
+              <thead>
+                <tr className="border-b bg-muted/60">
+                  {header.map((h, ci) => (
+                    <th key={ci} className="px-2 py-1 text-left font-semibold">
+                      {renderInlineMarkdown(h)}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {body.map((row, ri) => (
+                  <tr key={ri}>
+                    {row.map((cell, ci) => (
+                      <td key={ci} className="px-2 py-1 align-top">
+                        {renderInlineMarkdown(cell)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>,
+        );
+      }
+      continue;
+    }
+
+    // Bullet list block
+    if (/^[-*]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^[-*]\s+/.test(lines[i].trim())) {
+        items.push(lines[i].trim().replace(/^[-*]\s+/, ''));
+        i++;
+      }
+      blocks.push(
+        <ul key={`ul-${i}`} className="list-disc space-y-1 pl-4">
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInlineMarkdown(item)}</li>
+          ))}
+        </ul>,
+      );
+      continue;
+    }
+
+    // Heading
+    if (/^#{1,3}\s+/.test(line)) {
+      blocks.push(
+        <p key={`h-${i}`} className="font-semibold text-foreground">
+          {renderInlineMarkdown(line.replace(/^#{1,3}\s+/, ''))}
+        </p>,
+      );
+      i++;
+      continue;
+    }
+
+    blocks.push(<p key={`p-${i}`}>{renderInlineMarkdown(line)}</p>);
+    i++;
+  }
+
+  return <div className="space-y-2">{blocks}</div>;
+}
 
 interface ChatMessage {
   role: 'user' | 'assistant';
@@ -117,13 +234,13 @@ export function AiChatWidget() {
                 className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2 text-xs leading-relaxed ${
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed ${
                     m.role === 'user'
-                      ? 'bg-primary text-primary-foreground'
+                      ? 'bg-primary text-primary-foreground whitespace-pre-wrap'
                       : 'border bg-muted/60 text-foreground'
                   }`}
                 >
-                  {m.content}
+                  {m.role === 'user' ? m.content : <FormattedMessage content={m.content} />}
                 </div>
               </div>
             ))}

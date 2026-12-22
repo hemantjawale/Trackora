@@ -99,6 +99,7 @@ aiRouter.post('/chat', aiLimiter, validate({ body: aiChatSchema }), async (req, 
     const systemPrompt = [
       'You are Trackora AI, a concise and helpful courier tracking & logistics assistant.',
       'Use ONLY the provided context to answer questions about shipments. Never fabricate tracking IDs, dates, or locations.',
+      'Keep replies concise and easy to read in a small chat window (use short paragraphs or simple bullet points; avoid wide markdown tables).',
       'Trackora shipment lifecycle states: Created -> Picked Up -> At Sorting Facility -> In Transit (can loop to At Sorting Facility) -> Out for Delivery -> Delivered (or Failed -> Retry -> Out for Delivery / Returned).',
       'Live courier GPS is only visible when a shipment is Out for Delivery.',
       'Support email: support@trackora.io.',
