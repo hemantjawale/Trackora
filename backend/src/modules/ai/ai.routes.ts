@@ -3,7 +3,9 @@ import { rateLimit } from 'express-rate-limit';
 import { z } from 'zod';
 import { prisma } from '../../config/db';
 import { env } from '../../config/env';
+import type { ShipmentStatus } from '../../generated/prisma/enums';
 import { validate } from '../../middleware/validate';
+import { getValidNextStatuses } from '../../utils/shipmentTransitions';
 
 export const aiChatSchema = z.object({
   message: z.string().trim().min(1).max(800),
@@ -18,6 +20,19 @@ export const aiChatSchema = z.object({
     .max(10)
     .optional(),
 });
+
+const STATUS_LABELS: Record<ShipmentStatus, string> = {
+  CREATED: 'Created',
+  PICKED_UP: 'Picked Up',
+  AT_SORTING_FACILITY: 'At Sorting Facility',
+  IN_TRANSIT: 'In Transit',
+  OUT_FOR_DELIVERY: 'Out for Delivery',
+  DELIVERED: 'Delivered',
+  FAILED: 'Failed',
+  RETRY: 'Retry',
+  RETURNED: 'Returned',
+  FAILED_RETRY_RETURNED: 'Failed / Retry / Returned',
+};
 
 const aiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -41,7 +56,7 @@ aiRouter.post('/chat', aiLimiter, validate({ body: aiChatSchema }), async (req, 
     const { message, trackingId, history = [] } = req.body as z.infer<typeof aiChatSchema>;
     const resolvedTrackingId = extractTrackingId(trackingId, message);
 
-    let shipmentContext = 'No specific shipment tracking ID was provided.';
+    let shipmentContext = 'No tracking ID was provided in this message.';
     if (resolvedTrackingId) {
       const shipment = await prisma.shipment.findUnique({
         where: { trackingId: resolvedTrackingId },
@@ -50,6 +65,8 @@ aiRouter.post('/chat', aiLimiter, validate({ body: aiChatSchema }), async (req, 
           currentStatus: true,
           estimatedDeliveryAt: true,
           deliveredAt: true,
+          proofOfDeliveryUrl: true,
+          weightKg: true,
           tenant: { select: { name: true } },
           originHub: { select: { name: true, code: true, city: true } },
           currentHub: { select: { name: true, code: true, city: true } },
@@ -57,6 +74,8 @@ aiRouter.post('/chat', aiLimiter, validate({ body: aiChatSchema }), async (req, 
           assignedAgent: {
             select: {
               vehicleType: true,
+              currentLat: true,
+              currentLng: true,
               user: { select: { name: true } },
             },
           },
@@ -74,35 +93,56 @@ aiRouter.post('/chat', aiLimiter, validate({ body: aiChatSchema }), async (req, 
       });
 
       if (shipment) {
+        const isOutForDelivery = shipment.currentStatus === 'OUT_FOR_DELIVERY';
+        const validNext = getValidNextStatuses(shipment.currentStatus).map(
+          (s) => STATUS_LABELS[s] ?? s,
+        );
+
         shipmentContext = JSON.stringify(
           {
             trackingId: shipment.trackingId,
             carrier: shipment.tenant.name,
-            currentStatus: shipment.currentStatus,
-            estimatedDeliveryAt: shipment.estimatedDeliveryAt,
-            deliveredAt: shipment.deliveredAt,
+            currentStatus: STATUS_LABELS[shipment.currentStatus] ?? shipment.currentStatus,
+            validNextSteps: validNext.length > 0 ? validNext : ['None (Terminal state)'],
+            estimatedDelivery: shipment.estimatedDeliveryAt
+              ? shipment.estimatedDeliveryAt.toISOString()
+              : null,
+            deliveredAt: shipment.deliveredAt ? shipment.deliveredAt.toISOString() : null,
+            proofOfDeliveryUploaded: Boolean(shipment.proofOfDeliveryUrl),
+            weightKg: shipment.weightKg,
             originHub: shipment.originHub,
             currentHub: shipment.currentHub,
             destinationHub: shipment.destinationHub,
-            assignedAgent:
-              shipment.currentStatus === 'OUT_FOR_DELIVERY' ? shipment.assignedAgent : null,
-            recentEvents: shipment.events,
+            liveCourierGpsAvailable:
+              isOutForDelivery &&
+              shipment.assignedAgent?.currentLat != null &&
+              shipment.assignedAgent?.currentLng != null,
+            assignedCourier: isOutForDelivery ? shipment.assignedAgent?.user.name : null,
+            vehicleType: isOutForDelivery ? shipment.assignedAgent?.vehicleType : null,
+            recentEvents: shipment.events.map((ev) => ({
+              status: STATUS_LABELS[ev.status] ?? ev.status,
+              location: ev.location,
+              remarks: ev.remarks,
+              timestamp: ev.createdAt.toISOString(),
+            })),
           },
           null,
           2,
         );
       } else {
-        shipmentContext = `No shipment found for tracking ID "${resolvedTrackingId}".`;
+        shipmentContext = `No shipment found in Trackora for tracking ID "${resolvedTrackingId}".`;
       }
     }
 
     const systemPrompt = [
-      'You are Trackora AI, a concise and helpful courier tracking & logistics assistant.',
-      'Use ONLY the provided context to answer questions about shipments. Never fabricate tracking IDs, dates, or locations.',
-      'Keep replies concise and easy to read in a small chat window (use short paragraphs or simple bullet points; avoid wide markdown tables).',
-      'Trackora shipment lifecycle states: Created -> Picked Up -> At Sorting Facility -> In Transit (can loop to At Sorting Facility) -> Out for Delivery -> Delivered (or Failed -> Retry -> Out for Delivery / Returned).',
-      'Live courier GPS is only visible when a shipment is Out for Delivery.',
-      'Support email: support@trackora.io.',
+      'You are Trackora AI, a concise, accurate courier tracking and logistics assistant.',
+      'Rules:',
+      '1. Ground every shipment answer strictly in the LIVE SHIPMENT CONTEXT below. Never invent tracking IDs, dates, hubs, or statuses.',
+      '2. Keep replies brief (2-4 sentences or short bullet points) and easy to read in a small chat widget. Avoid wide tables.',
+      '3. Format dates/times in a friendly readable way (e.g. "Dec 22, 8:30 PM"). Never output raw JSON or internal database IDs.',
+      '4. If the user asks about "my parcel" without giving a tracking ID, politely ask them to share their TRK-... tracking ID (e.g. TRK-DEMO-1001).',
+      '5. Platform facts: Live courier GPS is only visible when Out for Delivery. Proof of Delivery can only be uploaded once Delivered. Support email is support@trackora.io.',
+      '6. Valid lifecycle: Created -> Picked Up -> At Sorting Facility -> In Transit (loops back to At Sorting Facility or moves to Out for Delivery) -> Delivered (or Failed -> Retry -> Out for Delivery / Returned). Delivered can also transition to Returned.',
       '',
       'LIVE SHIPMENT CONTEXT:',
       shipmentContext,
@@ -113,8 +153,8 @@ aiRouter.post('/chat', aiLimiter, validate({ body: aiChatSchema }), async (req, 
         success: true,
         data: {
           reply: resolvedTrackingId
-            ? `AI key is not configured yet, but here is your live status context for ${resolvedTrackingId}:\n${shipmentContext}`
-            : 'Trackora AI is ready once GROQ_API_KEY is added to backend/.env. You can still track any parcel using its TRK-... ID.',
+            ? `Trackora AI key is not configured yet. Please view live updates for **${resolvedTrackingId}** on the tracking page.`
+            : 'Trackora AI is ready once `GROQ_API_KEY` is configured.',
           provider: 'fallback',
         },
       });
@@ -129,7 +169,7 @@ aiRouter.post('/chat', aiLimiter, validate({ body: aiChatSchema }), async (req, 
       },
       body: JSON.stringify({
         model: env.GROQ_MODEL,
-        temperature: 0.3,
+        temperature: 0.2,
         max_tokens: 800,
         messages: [
           { role: 'system', content: systemPrompt },

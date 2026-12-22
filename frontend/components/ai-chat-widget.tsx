@@ -1,6 +1,6 @@
 'use client';
 
-import { Bot, Send, Sparkles, X } from 'lucide-react';
+import { Bot, RotateCcw, Send, Sparkles, X } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Fragment, useState, type FormEvent, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
@@ -128,10 +128,16 @@ interface ChatMessage {
   content: string;
 }
 
-const QUICK_PROMPTS = [
-  'Where is my parcel right now?',
+const TRACKING_PROMPTS = [
+  'Where is this parcel right now?',
+  'What is the next expected step?',
   'When is the estimated delivery?',
-  'Explain the shipment statuses',
+];
+
+const GENERAL_PROMPTS = [
+  'Track TRK-DEMO-1001',
+  'Explain shipment statuses',
+  'How does live GPS work?',
 ];
 
 export function AiChatWidget() {
@@ -141,16 +147,19 @@ export function AiChatWidget() {
     ? decodeURIComponent(trackMatch[1]).toUpperCase()
     : undefined;
 
+  const initialGreeting: ChatMessage = {
+    role: 'assistant',
+    content: activeTrackingId
+      ? `Hi! I am **Trackora AI**. Ask me anything about **${activeTrackingId}** — status, ETA, hubs, or next steps.`
+      : 'Hi! I am **Trackora AI**. Ask me about any shipment (e.g. `TRK-DEMO-1001`), delivery ETAs, or how tracking works.',
+  };
+
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [sending, setSending] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: 'assistant',
-      content:
-        'Hi! I am Trackora AI. Ask me about any shipment (e.g. TRK-DEMO-1001), delivery ETAs, or how tracking statuses work.',
-    },
-  ]);
+  const [messages, setMessages] = useState<ChatMessage[]>([initialGreeting]);
+
+  const quickPrompts = activeTrackingId ? TRACKING_PROMPTS : GENERAL_PROMPTS;
 
   const sendMessage = async (text: string) => {
     const trimmed = text.trim();
@@ -217,14 +226,25 @@ export function AiChatWidget() {
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              aria-label="Close AI chat"
-              onClick={() => setOpen(false)}
-              className="rounded-md p-1 opacity-80 hover:bg-primary-foreground/15 hover:opacity-100"
-            >
-              <X className="size-4" />
-            </button>
+            <div className="flex items-center gap-1">
+              <button
+                type="button"
+                aria-label="Reset AI chat"
+                title="Clear chat"
+                onClick={() => setMessages([initialGreeting])}
+                className="rounded-md p-1 opacity-80 hover:bg-primary-foreground/15 hover:opacity-100"
+              >
+                <RotateCcw className="size-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="Close AI chat"
+                onClick={() => setOpen(false)}
+                className="rounded-md p-1 opacity-80 hover:bg-primary-foreground/15 hover:opacity-100"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
           </div>
 
           <div className="flex-1 space-y-3 overflow-y-auto p-4 text-sm">
@@ -255,7 +275,7 @@ export function AiChatWidget() {
 
           {messages.length <= 2 && (
             <div className="flex flex-wrap gap-1.5 border-t bg-muted/30 px-3 py-2">
-              {QUICK_PROMPTS.map((q) => (
+              {quickPrompts.map((q) => (
                 <button
                   key={q}
                   type="button"
