@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { Suspense } from 'react';
+import { AiChatWidget } from '@/components/ai-chat-widget';
 import { Footer } from '@/components/footer';
 import { Navbar } from '@/components/navbar';
 import { Providers } from '@/components/providers';
@@ -35,6 +36,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
           </Suspense>
           <main className="flex-1">{children}</main>
           <Footer />
+          <Suspense fallback={null}>
+            <AiChatWidget />
+          </Suspense>
         </Providers>
       </body>
     </html>
