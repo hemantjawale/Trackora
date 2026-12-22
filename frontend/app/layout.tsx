@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import { Suspense } from 'react';
+import { Footer } from '@/components/footer';
 import { Navbar } from '@/components/navbar';
 import { Providers } from '@/components/providers';
 import './globals.css';
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
             <Navbar />
           </Suspense>
           <main className="flex-1">{children}</main>
+          <Footer />
         </Providers>
       </body>
     </html>
