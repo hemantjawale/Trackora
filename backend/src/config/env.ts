@@ -14,6 +14,8 @@ const envSchema = z.object({
   BREVO_API_KEY: z.string().optional().default(''),
   BREVO_SENDER_EMAIL: z.string().optional().default('noreply@trackora.local'),
   BREVO_SENDER_NAME: z.string().optional().default('Trackora'),
+  GROQ_API_KEY: z.string().optional().default(''),
+  GROQ_MODEL: z.string().optional().default('llama-3.3-70b-versatile'),
   SMTP_HOST: z.string().optional().default(''),
   SMTP_PORT: z.coerce.number().int().positive().default(587),
   SMTP_USER: z.string().optional().default(''),

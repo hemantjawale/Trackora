@@ -219,6 +219,18 @@ test('Forgot and reset password schemas validate 6-digit OTP and password length
   );
 });
 
+test('AI chat schema validates user message and optional trackingId', async () => {
+  const { aiChatSchema } = await import('../src/modules/ai/ai.routes');
+  assert.equal(
+    aiChatSchema.safeParse({
+      message: 'Where is my parcel?',
+      trackingId: 'TRK-DEMO-1001',
+    }).success,
+    true,
+  );
+  assert.equal(aiChatSchema.safeParse({ message: '   ' }).success, false);
+});
+
 test('Express app serves /api/health, returns 401 on protected routes, and 404 on unknown routes', async () => {
   const { createApp } = await import('../src/app');
   const app = createApp();

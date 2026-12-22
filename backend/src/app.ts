@@ -10,6 +10,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler';
 import { appCache } from './utils/cache';
 import { adminRouter } from './modules/admin/admin.routes';
 import { agentRouter } from './modules/agents/agents.routes';
+import { aiRouter } from './modules/ai/ai.routes';
 import { analyticsRouter } from './modules/analytics/analytics.routes';
 import { authRouter } from './modules/auth/auth.routes';
 import { hubRouter } from './modules/hubs/hubs.routes';
@@ -97,6 +98,7 @@ export function createApp() {
   app.use('/api/shipments', shipmentRouter);
   app.use('/api/track', trackingRouter);
   app.use('/api/analytics', analyticsRouter);
+  app.use('/api/ai', aiRouter);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
