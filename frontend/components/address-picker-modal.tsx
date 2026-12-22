@@ -1,7 +1,9 @@
 'use client';
 
+import 'leaflet/dist/leaflet.css';
+import type L from 'leaflet';
 import { LocateFixed, MapPin, Search, X } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 
@@ -45,11 +47,89 @@ export function AddressPickerModal({
   const [results, setResults] = useState<NominatimResult[]>([]);
   const [searching, setSearching] = useState(false);
   const [locating, setLocating] = useState(false);
+  const [resolvingPin, setResolvingPin] = useState(false);
   const [selectedAddress, setSelectedAddress] = useState(initialAddress);
   const [coords, setCoords] = useState<{ lat: number; lng: number }>({
     lat: 19.076,
     lng: 72.8777,
   });
+
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<L.Map | null>(null);
+  const markerRef = useRef<L.Marker | null>(null);
+
+  useEffect(() => {
+    if (!open || !mapContainerRef.current) return;
+
+    let cancelled = false;
+
+    void import('leaflet').then((leaflet) => {
+      if (cancelled || !mapContainerRef.current) return;
+
+      const map = leaflet.map(mapContainerRef.current, {
+        center: [coords.lat, coords.lng],
+        zoom: 12,
+      });
+
+      leaflet
+        .tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19,
+        })
+        .addTo(map);
+
+      const pinIcon = leaflet.divIcon({
+        className: 'trackora-map-pin',
+        html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:#111;color:#fff;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.35);font-size:14px;">●</div>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      });
+
+      const marker = leaflet
+        .marker([coords.lat, coords.lng], { icon: pinIcon })
+        .addTo(map);
+
+      map.on('click', async (event: L.LeafletMouseEvent) => {
+        const { lat, lng } = event.latlng;
+        marker.setLatLng([lat, lng]);
+        setCoords({ lat, lng });
+        setResolvingPin(true);
+        const resolved = await reverseGeocodeCoords(lat, lng);
+        if (!cancelled) {
+          setSelectedAddress(resolved);
+          setResolvingPin(false);
+        }
+      });
+
+      mapInstanceRef.current = map;
+      markerRef.current = marker;
+
+      setTimeout(() => {
+        map.invalidateSize();
+      }, 100);
+    });
+
+    return () => {
+      cancelled = true;
+      if (mapInstanceRef.current) {
+        mapInstanceRef.current.remove();
+        mapInstanceRef.current = null;
+        markerRef.current = null;
+      }
+    };
+    // Initialize map on modal open; subsequent moves use mapInstanceRef/markerRef
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
+
+  const movePinTo = (lat: number, lng: number, zoom = 14) => {
+    setCoords({ lat, lng });
+    if (markerRef.current) {
+      markerRef.current.setLatLng([lat, lng]);
+    }
+    if (mapInstanceRef.current) {
+      mapInstanceRef.current.setView([lat, lng], zoom, { animate: true });
+    }
+  };
 
   if (!open) return null;
 
@@ -67,7 +147,9 @@ export function AddressPickerModal({
       const data = (await res.json()) as NominatimResult[];
       setResults(data);
       if (data[0]) {
-        setCoords({ lat: Number(data[0].lat), lng: Number(data[0].lon) });
+        const lat = Number(data[0].lat);
+        const lng = Number(data[0].lon);
+        movePinTo(lat, lng, 14);
         setSelectedAddress(data[0].display_name);
       } else {
         toast.info('No matching places found; try a broader city or area');
@@ -89,7 +171,7 @@ export function AddressPickerModal({
       async (pos) => {
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
-        setCoords({ lat, lng });
+        movePinTo(lat, lng, 15);
         const resolved = await reverseGeocodeCoords(lat, lng);
         setSelectedAddress(resolved);
         setQuery(resolved);
@@ -103,20 +185,19 @@ export function AddressPickerModal({
     );
   };
 
-  const delta = 0.02;
-  const bbox = `${coords.lng - delta},${coords.lat - delta},${coords.lng + delta},${coords.lat + delta}`;
-  const mapEmbedUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${encodeURIComponent(
-    bbox,
-  )}&layer=mapnik&marker=${coords.lat},${coords.lng}`;
-
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
       <div className="w-full max-w-2xl rounded-2xl border bg-card p-5 space-y-4 shadow-xl">
         <div className="flex items-center justify-between">
-          <h2 className="font-semibold flex items-center gap-2">
-            <MapPin className="size-4 text-primary" />
-            {title}
-          </h2>
+          <div>
+            <h2 className="font-semibold flex items-center gap-2">
+              <MapPin className="size-4 text-primary" />
+              {title}
+            </h2>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Click anywhere on the map to drop the pin, search, or use live location.
+            </p>
+          </div>
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             <X className="size-4" />
           </Button>
@@ -149,13 +230,13 @@ export function AddressPickerModal({
         </form>
 
         {results.length > 0 && (
-          <div className="max-h-32 overflow-y-auto rounded-lg border divide-y text-xs">
+          <div className="max-h-28 overflow-y-auto rounded-lg border divide-y text-xs">
             {results.map((item) => (
               <button
                 key={item.place_id}
                 type="button"
                 onClick={() => {
-                  setCoords({ lat: Number(item.lat), lng: Number(item.lon) });
+                  movePinTo(Number(item.lat), Number(item.lon), 15);
                   setSelectedAddress(item.display_name);
                 }}
                 className="w-full px-3 py-2 text-left hover:bg-muted transition-colors"
@@ -166,21 +247,24 @@ export function AddressPickerModal({
           </div>
         )}
 
-        <div className="overflow-hidden rounded-xl border bg-muted">
-          <iframe
-            title="OpenStreetMap Location Preview"
-            src={mapEmbedUrl}
-            className="h-60 w-full border-0"
-          />
+        <div className="relative overflow-hidden rounded-xl border bg-muted">
+          <div ref={mapContainerRef} className="h-64 w-full cursor-crosshair" />
         </div>
 
         <div className="space-y-1">
-          <label className="text-xs font-medium text-muted-foreground">Selected Address</label>
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <label className="font-medium">
+              {resolvingPin ? 'Resolving address from pin...' : 'Selected Address'}
+            </label>
+            <span className="font-mono">
+              {coords.lat.toFixed(5)}, {coords.lng.toFixed(5)}
+            </span>
+          </div>
           <input
             type="text"
             value={selectedAddress}
             onChange={(e) => setSelectedAddress(e.target.value)}
-            placeholder="Selected or custom address..."
+            placeholder="Click on map or search to fill address..."
             className="h-9 w-full rounded-md border bg-background px-3 text-sm"
           />
         </div>
@@ -192,10 +276,11 @@ export function AddressPickerModal({
           <Button
             type="button"
             size="sm"
+            disabled={resolvingPin}
             onClick={() => {
               const finalVal = selectedAddress.trim() || query.trim();
               if (!finalVal) {
-                toast.error('Please search, pick a location, or enter an address');
+                toast.error('Please click on the map, search, or enter an address');
                 return;
               }
               onSelect(finalVal);
