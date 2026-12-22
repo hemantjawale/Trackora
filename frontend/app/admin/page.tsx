@@ -11,6 +11,15 @@ import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import type { SubscriptionPlan, Tenant } from '@/lib/types';
 
+interface AuditLogsPage {
+  items: PlatformOverview['recentAuditLogs'];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  availableActions: string[];
+}
+
 interface PlatformOverview {
   totalTenants: number;
   activeTenants: number;
@@ -44,6 +53,10 @@ export default function SuperAdminPage() {
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('Password123!');
 
+  const [auditPage, setAuditPage] = useState(1);
+  const [auditAction, setAuditAction] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
+
   useEffect(() => {
     if (!loading && (!user || user.role !== 'SUPER_ADMIN')) {
       router.replace('/login');
@@ -65,6 +78,20 @@ export default function SuperAdminPage() {
   const tenantsQuery = useQuery({
     queryKey: ['admin-tenants'],
     queryFn: () => apiFetch<Tenant[]>('/api/admin/tenants'),
+    enabled: user?.role === 'SUPER_ADMIN',
+  });
+
+  const auditLogsQuery = useQuery({
+    queryKey: ['admin-audit-logs', auditPage, auditAction, auditSearch],
+    queryFn: () => {
+      const params = new URLSearchParams({
+        page: String(auditPage),
+        limit: '5',
+      });
+      if (auditAction) params.set('action', auditAction);
+      if (auditSearch.trim()) params.set('search', auditSearch.trim());
+      return apiFetch<AuditLogsPage>(`/api/admin/audit-logs?${params.toString()}`);
+    },
     enabled: user?.role === 'SUPER_ADMIN',
   });
 
@@ -384,10 +411,54 @@ export default function SuperAdminPage() {
       </div>
 
       {/* Audit Logs */}
-      <div className="rounded-xl border bg-card p-6">
-        <h2 className="font-semibold">Recent Security & Audit Logs</h2>
-        <div className="mt-4 space-y-2 text-xs">
-          {overview?.recentAuditLogs.map((log) => (
+      <div className="rounded-xl border bg-card p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold">Recent Security & Audit Logs</h2>
+            <p className="text-xs text-muted-foreground">
+              {auditLogsQuery.data?.total ?? 0} total events · 5 per page
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              placeholder="Filter by email, resource, action..."
+              value={auditSearch}
+              onChange={(e) => {
+                setAuditSearch(e.target.value);
+                setAuditPage(1);
+              }}
+              className="h-9 rounded-md border bg-background px-3 text-sm"
+            />
+            <Select
+              value={auditAction}
+              onChange={(e) => {
+                setAuditAction(e.target.value);
+                setAuditPage(1);
+              }}
+              className="w-auto min-w-[200px]"
+            >
+              <option value="">All Actions</option>
+              {auditLogsQuery.data?.availableActions.map((act) => (
+                <option key={act} value={act}>
+                  {act}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+
+        <div className="space-y-2 text-xs">
+          {auditLogsQuery.isLoading && (
+            <p className="py-4 text-center text-muted-foreground">Loading audit logs...</p>
+          )}
+          {!auditLogsQuery.isLoading && auditLogsQuery.data?.items.length === 0 && (
+            <p className="py-4 text-center text-muted-foreground">
+              No audit logs match the current filter.
+            </p>
+          )}
+          {auditLogsQuery.data?.items.map((log) => (
             <div
               key={log.id}
               className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2"
@@ -405,6 +476,36 @@ export default function SuperAdminPage() {
             </div>
           ))}
         </div>
+
+        {auditLogsQuery.data && auditLogsQuery.data.totalPages > 1 && (
+          <div className="flex items-center justify-between border-t pt-3 text-xs">
+            <span className="text-muted-foreground">
+              Page {auditLogsQuery.data.page} of {auditLogsQuery.data.totalPages}
+            </span>
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={auditPage <= 1}
+                onClick={() => setAuditPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={auditPage >= auditLogsQuery.data.totalPages}
+                onClick={() =>
+                  setAuditPage((p) => Math.min(auditLogsQuery.data!.totalPages, p + 1))
+                }
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

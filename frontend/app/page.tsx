@@ -110,14 +110,40 @@ const PREVIEW_TIMELINE = [
   },
 ];
 
+function formatTrackingIdInput(raw: string): string {
+  const alnum = raw.toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (!alnum) return '';
+
+  const p1 = alnum.slice(0, 3);
+  if (alnum.length <= 3) return p1;
+
+  const rest = alnum.slice(3);
+  // Support both TRK-YYMMDD-XXXXXXXX (6 digits + 8 hex = 17 alnum / 19 chars)
+  // and TRK-DEMO-1001 (4 chars + 4 chars = 11 alnum / 13 chars)
+  const midLen = /^\d{6}/.test(rest) ? 6 : 4;
+  const p2 = rest.slice(0, midLen);
+  if (rest.length <= midLen) return `${p1}-${p2}`;
+
+  const maxSuffix = midLen === 6 ? 8 : 8;
+  const p3 = rest.slice(midLen, midLen + maxSuffix);
+  return `${p1}-${p2}-${p3}`;
+}
+
 export default function HomePage() {
   const [trackingId, setTrackingId] = useState('');
+  const [trackingError, setTrackingError] = useState<string | null>(null);
   const router = useRouter();
 
   const handleTrack = (e: FormEvent) => {
     e.preventDefault();
     const cleaned = trackingId.trim().toUpperCase();
-    if (!cleaned) return;
+    if (!/^TRK-[A-Z0-9]{4,6}-[A-Z0-9]{4,8}$/.test(cleaned)) {
+      setTrackingError(
+        'Enter a valid tracking ID (e.g. TRK-DEMO-1001 or TRK-261222-A1B2C3D4).',
+      );
+      return;
+    }
+    setTrackingError(null);
     router.push(`/track/${encodeURIComponent(cleaned)}`);
   };
 
@@ -154,10 +180,15 @@ export default function HomePage() {
               <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
                 type="text"
+                maxLength={19}
                 value={trackingId}
-                onChange={(e) => setTrackingId(e.target.value)}
+                onChange={(e) => {
+                  const formatted = formatTrackingIdInput(e.target.value);
+                  setTrackingId(formatted);
+                  if (trackingError) setTrackingError(null);
+                }}
                 placeholder="Enter Tracking ID (e.g. TRK-DEMO-1001)"
-                className="h-12 w-full rounded-xl bg-transparent pl-10 pr-4 font-mono text-sm outline-none"
+                className="h-12 w-full rounded-xl bg-transparent pl-10 pr-4 font-mono text-sm uppercase tracking-wide outline-none"
               />
             </div>
             <Button
@@ -169,6 +200,9 @@ export default function HomePage() {
               <ArrowRight className="ml-2 size-4" />
             </Button>
           </form>
+          {trackingError && (
+            <p className="mt-2 text-xs font-medium text-destructive">{trackingError}</p>
+          )}
 
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
             <span>Try live demo:</span>
