@@ -80,9 +80,9 @@ export function AddressPickerModal({
 
       const pinIcon = leaflet.divIcon({
         className: 'trackora-map-pin',
-        html: `<div style="display:flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9999px;background:#111;color:#fff;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.35);font-size:14px;">●</div>`,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
+        html: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="42" viewBox="0 0 32 42" style="filter:drop-shadow(0 3px 5px rgba(0,0,0,0.35));"><path d="M16 0C7.163 0 0 7.163 0 16c0 11.2 16 26 16 26s16-14.8 16-26C32 7.163 24.837 0 16 0z" fill="#EA4335"/><circle cx="16" cy="15.5" r="6" fill="#FFFFFF"/></svg>`,
+        iconSize: [32, 42],
+        iconAnchor: [16, 42],
       });
 
       const marker = leaflet
