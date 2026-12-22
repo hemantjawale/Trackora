@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
+import { Suspense } from 'react';
 import { Navbar } from '@/components/navbar';
 import { Providers } from '@/components/providers';
 import './globals.css';
@@ -28,7 +29,9 @@ export default function RootLayout({ children }: LayoutProps<'/'>) {
     >
       <body suppressHydrationWarning className="min-h-full flex flex-col bg-background text-foreground">
         <Providers>
-          <Navbar />
+          <Suspense fallback={<header className="h-16 border-b bg-background/85" />}>
+            <Navbar />
+          </Suspense>
           <main className="flex-1">{children}</main>
         </Providers>
       </body>
