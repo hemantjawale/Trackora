@@ -23,6 +23,7 @@ import { useAuth } from '@/components/providers';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
+import { sanitizePhoneInput, validateEmailField, validatePhoneField } from '@/lib/validators';
 import {
   SHIPMENT_STATUS_LABELS,
   SHIPMENT_STATUS_TRANSITIONS,
@@ -166,32 +167,30 @@ export default function CourierDashboardPage() {
     setErrs: React.Dispatch<React.SetStateAction<Record<string, string>>>,
     fieldKey: string,
   ) => {
-    const hasNonDigit = /\D/.test(raw);
-    setter(raw.replace(/\D/g, '').slice(0, 10));
+    const { value, error } = sanitizePhoneInput(raw);
+    setter(value);
     setErrs((prev) => ({
       ...prev,
-      [fieldKey]: hasNonDigit ? 'Only numbers are allowed' : '',
+      [fieldKey]: error,
     }));
   };
 
   const validateAndCreateShipment = (e: FormEvent) => {
     e.preventDefault();
     const errors: Record<string, string> = {};
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    const phoneRegex = /^\d{10}$/;
 
-    if (!phoneRegex.test(senderPhone.trim())) {
-      errors.senderPhone = 'Sender phone must be exactly 10 digits';
-    }
-    if (senderEmail.trim() && !emailRegex.test(senderEmail.trim())) {
-      errors.senderEmail = 'Enter a valid sender email address';
-    }
-    if (!phoneRegex.test(recipientPhone.trim())) {
-      errors.recipientPhone = 'Recipient phone must be exactly 10 digits';
-    }
-    if (recipientEmail.trim() && !emailRegex.test(recipientEmail.trim())) {
-      errors.recipientEmail = 'Enter a valid recipient email address';
-    }
+    const sPhoneErr = validatePhoneField(senderPhone, 'Sender phone');
+    if (sPhoneErr) errors.senderPhone = sPhoneErr;
+
+    const sEmailErr = validateEmailField(senderEmail, false);
+    if (sEmailErr) errors.senderEmail = sEmailErr;
+
+    const rPhoneErr = validatePhoneField(recipientPhone, 'Recipient phone');
+    if (rPhoneErr) errors.recipientPhone = rPhoneErr;
+
+    const rEmailErr = validateEmailField(recipientEmail, false);
+    if (rEmailErr) errors.recipientEmail = rEmailErr;
+
     if (senderAddress.trim().length < 4) {
       errors.senderAddress = 'Enter, pick on map, or use live location for sender address';
     }
@@ -458,7 +457,7 @@ export default function CourierDashboardPage() {
       {activeTab === 'shipments' && (
         <div className="space-y-6">
           {/* Create Shipment */}
-          <form onSubmit={validateAndCreateShipment} className="rounded-xl border bg-card p-6 space-y-4">
+          <form noValidate onSubmit={validateAndCreateShipment} className="rounded-xl border bg-card p-6 space-y-4">
             <h2 className="font-semibold">Create New Shipment</h2>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <input
@@ -473,7 +472,14 @@ export default function CourierDashboardPage() {
                   type="email"
                   placeholder="Sender Email (optional)"
                   value={senderEmail}
-                  onChange={(e) => setSenderEmail(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSenderEmail(val);
+                    setFormErrors((prev) => ({
+                      ...prev,
+                      senderEmail: validateEmailField(val, false),
+                    }));
+                  }}
                   className="h-9 w-full rounded-md border bg-background px-3 text-sm"
                 />
                 {formErrors.senderEmail && (
@@ -542,7 +548,14 @@ export default function CourierDashboardPage() {
                   type="email"
                   placeholder="Recipient Email (notifications)"
                   value={recipientEmail}
-                  onChange={(e) => setRecipientEmail(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setRecipientEmail(val);
+                    setFormErrors((prev) => ({
+                      ...prev,
+                      recipientEmail: validateEmailField(val, false),
+                    }));
+                  }}
                   className="h-9 w-full rounded-md border bg-background px-3 text-sm"
                 />
                 {formErrors.recipientEmail && (
@@ -917,15 +930,14 @@ export default function CourierDashboardPage() {
       {activeTab === 'agents' && (
         <div className="grid gap-6 lg:grid-cols-3">
           <form
+            noValidate
             onSubmit={(e: FormEvent) => {
               e.preventDefault();
               const errs: Record<string, string> = {};
-              if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(agentEmail.trim())) {
-                errs.agentEmail = 'Enter a valid agent email address';
-              }
-              if (!/^\d{10}$/.test(agentPhone.trim())) {
-                errs.agentPhone = 'Agent phone must be exactly 10 digits';
-              }
+              const emailErr = validateEmailField(agentEmail, true);
+              if (emailErr) errs.agentEmail = emailErr;
+              const phoneErr = validatePhoneField(agentPhone, 'Agent phone');
+              if (phoneErr) errs.agentPhone = phoneErr;
               setAgentErrors(errs);
               if (Object.keys(errs).length > 0) {
                 toast.error('Please fix the agent form validation errors');
@@ -947,9 +959,16 @@ export default function CourierDashboardPage() {
               <input
                 required
                 type="email"
-                placeholder="Agent Email"
+                placeholder="Agent Email (e.g. agent@domain.com)"
                 value={agentEmail}
-                onChange={(e) => setAgentEmail(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setAgentEmail(val);
+                  setAgentErrors((prev) => ({
+                    ...prev,
+                    agentEmail: val.trim() ? validateEmailField(val, true) : '',
+                  }));
+                }}
                 className="h-9 w-full rounded-md border bg-background px-3 text-sm"
               />
               {agentErrors.agentEmail && (

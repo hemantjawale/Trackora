@@ -9,6 +9,7 @@ import { useAuth } from '@/components/providers';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
+import { validateEmailField } from '@/lib/validators';
 import type { SubscriptionPlan, Tenant } from '@/lib/types';
 
 interface AuditLogsPage {
@@ -52,6 +53,7 @@ export default function SuperAdminPage() {
   const [adminName, setAdminName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPassword, setAdminPassword] = useState('Password123!');
+  const [tenantFormErrors, setTenantFormErrors] = useState<Record<string, string>>({});
 
   const [auditPage, setAuditPage] = useState(1);
   const [auditAction, setAuditAction] = useState('');
@@ -209,8 +211,19 @@ export default function SuperAdminPage() {
       {/* Forms */}
       <div className="grid gap-6 lg:grid-cols-2">
         <form
+          noValidate
           onSubmit={(e: FormEvent) => {
             e.preventDefault();
+            const errs: Record<string, string> = {};
+            const cEmailErr = validateEmailField(contactEmail, true);
+            if (cEmailErr) errs.contactEmail = cEmailErr;
+            const aEmailErr = validateEmailField(adminEmail, true);
+            if (aEmailErr) errs.adminEmail = aEmailErr;
+            setTenantFormErrors(errs);
+            if (Object.keys(errs).length > 0) {
+              toast.error('Please enter valid email addresses');
+              return;
+            }
             createTenantMutation.mutate();
           }}
           className="rounded-xl border bg-card p-6 space-y-4"
@@ -242,14 +255,26 @@ export default function SuperAdminPage() {
               onChange={(e) => setTenantSlug(e.target.value)}
               className="h-9 rounded-md border bg-background px-3 font-mono text-sm"
             />
-            <input
-              required
-              type="email"
-              placeholder="Contact Email"
-              value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
-              className="h-9 rounded-md border bg-background px-3 text-sm"
-            />
+            <div>
+              <input
+                required
+                type="email"
+                placeholder="Contact Email"
+                value={contactEmail}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setContactEmail(val);
+                  setTenantFormErrors((prev) => ({
+                    ...prev,
+                    contactEmail: val.trim() ? validateEmailField(val, true) : '',
+                  }));
+                }}
+                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+              />
+              {tenantFormErrors.contactEmail && (
+                <p className="mt-1 text-xs text-destructive">{tenantFormErrors.contactEmail}</p>
+              )}
+            </div>
             <input
               required
               placeholder="Admin Full Name"
@@ -257,14 +282,26 @@ export default function SuperAdminPage() {
               onChange={(e) => setAdminName(e.target.value)}
               className="h-9 rounded-md border bg-background px-3 text-sm"
             />
-            <input
-              required
-              type="email"
-              placeholder="Admin Login Email"
-              value={adminEmail}
-              onChange={(e) => setAdminEmail(e.target.value)}
-              className="h-9 rounded-md border bg-background px-3 text-sm"
-            />
+            <div>
+              <input
+                required
+                type="email"
+                placeholder="Admin Login Email"
+                value={adminEmail}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setAdminEmail(val);
+                  setTenantFormErrors((prev) => ({
+                    ...prev,
+                    adminEmail: val.trim() ? validateEmailField(val, true) : '',
+                  }));
+                }}
+                className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+              />
+              {tenantFormErrors.adminEmail && (
+                <p className="mt-1 text-xs text-destructive">{tenantFormErrors.adminEmail}</p>
+              )}
+            </div>
             <input
               required
               type="password"

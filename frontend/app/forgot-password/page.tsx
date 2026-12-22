@@ -7,17 +7,25 @@ import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
+import { validateEmailField } from '@/lib/validators';
 
 export default function ForgotPasswordPage() {
   const router = useRouter();
   const [step, setStep] = useState<'request' | 'reset'>('request');
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [otp, setOtp] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleRequestOtp = async (e: FormEvent) => {
     e.preventDefault();
+    const errMsg = validateEmailField(email, true);
+    if (errMsg) {
+      setEmailError(errMsg);
+      return;
+    }
+    setEmailError('');
     setSubmitting(true);
     try {
       const res = await apiFetch<{ message: string }>('/api/auth/forgot-password', {
@@ -87,17 +95,22 @@ export default function ForgotPasswordPage() {
         </div>
 
         {step === 'request' ? (
-          <form onSubmit={handleRequestOtp} className="space-y-4">
+          <form noValidate onSubmit={handleRequestOtp} className="space-y-4">
             <div>
               <label className="text-sm font-medium">Email</label>
               <input
                 type="email"
                 required
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEmail(val);
+                  setEmailError(val.trim() ? validateEmailField(val, true) : '');
+                }}
                 placeholder="you@company.com"
                 className="mt-1.5 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"
               />
+              {emailError && <p className="mt-1 text-xs text-destructive">{emailError}</p>}
             </div>
             <Button type="submit" className="w-full" disabled={submitting}>
               {submitting ? 'Sending OTP...' : 'Send 6-Digit OTP'}

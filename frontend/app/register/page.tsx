@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { useAuth } from '@/components/providers';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
+import { validateEmailField } from '@/lib/validators';
 import type { AuthUser } from '@/lib/types';
 
 export default function RegisterPage() {
@@ -16,6 +17,7 @@ export default function RegisterPage() {
   const [companySlug, setCompanySlug] = useState('');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,6 +26,12 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const errMsg = validateEmailField(email, true);
+    if (errMsg) {
+      setEmailError(errMsg);
+      return;
+    }
+    setEmailError('');
     setSubmitting(true);
     try {
       const payload =
@@ -88,7 +96,7 @@ export default function RegisterPage() {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="mt-5 space-y-4">
           {accountType === 'COURIER_TENANT' && (
             <>
               <div>
@@ -144,10 +152,15 @@ export default function RegisterPage() {
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setEmail(val);
+                setEmailError(val.trim() ? validateEmailField(val, true) : '');
+              }}
               placeholder="you@company.com"
               className="mt-1 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"
             />
+            {emailError && <p className="mt-1 text-xs text-destructive">{emailError}</p>}
           </div>
 
           <div>

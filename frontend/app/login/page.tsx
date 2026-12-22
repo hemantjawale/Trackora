@@ -8,17 +8,25 @@ import { toast } from 'sonner';
 import { useAuth } from '@/components/providers';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
+import { validateEmailField } from '@/lib/validators';
 import type { AuthUser } from '@/lib/types';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [emailError, setEmailError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const { setSession } = useAuth();
   const router = useRouter();
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    const errMsg = validateEmailField(email, true);
+    if (errMsg) {
+      setEmailError(errMsg);
+      return;
+    }
+    setEmailError('');
     setSubmitting(true);
     try {
       const res = await apiFetch<{ token: string; user: AuthUser }>('/api/auth/login', {
@@ -52,17 +60,22 @@ export default function LoginPage() {
           Access your Super Admin, Courier Company, Agent, or Customer account.
         </p>
 
-        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+        <form noValidate onSubmit={handleSubmit} className="mt-6 space-y-4">
           <div>
             <label className="text-sm font-medium">Email</label>
             <input
               type="email"
               required
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => {
+                const val = e.target.value;
+                setEmail(val);
+                setEmailError(val.trim() ? validateEmailField(val, true) : '');
+              }}
               placeholder="admin@swiftline.io"
               className="mt-1.5 h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus:ring-2 focus:ring-ring/50"
             />
+            {emailError && <p className="mt-1 text-xs text-destructive">{emailError}</p>}
           </div>
           <div>
             <div className="flex items-center justify-between">
