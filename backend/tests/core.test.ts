@@ -164,18 +164,31 @@ test('Zod shipment schemas validate 7-state lifecycle and reject invalid statuse
   );
 });
 
-test('Shipment status transition rules return valid next states and reject invalid jumps', async () => {
+test('Shipment status transition rules enforce state machine, loops, retries, and terminal states', async () => {
   const { getValidNextStatuses, isValidStatusTransition } = await import(
     '../src/utils/shipmentTransitions'
   );
 
-  assert.deepEqual(getValidNextStatuses('OUT_FOR_DELIVERY'), [
-    'DELIVERED',
-    'FAILED_RETRY_RETURNED',
+  // Forward flow & sorting facility loop
+  assert.deepEqual(getValidNextStatuses('CREATED'), ['PICKED_UP']);
+  assert.deepEqual(getValidNextStatuses('IN_TRANSIT'), [
+    'AT_SORTING_FACILITY',
+    'OUT_FOR_DELIVERY',
   ]);
-  assert.deepEqual(getValidNextStatuses('DELIVERED'), []);
-  assert.equal(isValidStatusTransition('CREATED', 'PICKED_UP'), true);
+  assert.equal(isValidStatusTransition('IN_TRANSIT', 'AT_SORTING_FACILITY'), true);
+
+  // Delivery retry & return exception flow
+  assert.deepEqual(getValidNextStatuses('OUT_FOR_DELIVERY'), ['DELIVERED', 'FAILED']);
+  assert.deepEqual(getValidNextStatuses('FAILED'), ['RETRY', 'RETURNED']);
+  assert.deepEqual(getValidNextStatuses('RETRY'), ['OUT_FOR_DELIVERY', 'RETURNED']);
+
+  // No backward transitions & terminal states
+  assert.equal(isValidStatusTransition('PICKED_UP', 'CREATED'), false);
+  assert.equal(isValidStatusTransition('DELIVERED', 'CREATED'), false);
   assert.equal(isValidStatusTransition('CREATED', 'DELIVERED'), false);
+  assert.deepEqual(getValidNextStatuses('DELIVERED'), []);
+  assert.deepEqual(getValidNextStatuses('RETURNED'), []);
+  assert.equal(isValidStatusTransition('RETURNED', 'OUT_FOR_DELIVERY'), false);
 });
 
 test('Forgot and reset password schemas validate 6-digit OTP and password length', async () => {

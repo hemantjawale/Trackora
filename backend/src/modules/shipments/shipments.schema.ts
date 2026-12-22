@@ -8,7 +8,9 @@ export const shipmentStatusEnum = z.enum([
   'IN_TRANSIT',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
-  'FAILED_RETRY_RETURNED',
+  'FAILED',
+  'RETRY',
+  'RETURNED',
 ]);
 
 export const createShipmentSchema = z.object({

@@ -1,13 +1,23 @@
 import type { ShipmentStatus } from '../generated/prisma/enums';
 
+/**
+ * Strict shipment lifecycle state machine:
+ * - No backward transitions (e.g., DELIVERED -> CREATED, PICKED_UP -> CREATED).
+ * - Allows sorting facility loops: IN_TRANSIT <-> AT_SORTING_FACILITY.
+ * - Allows delivery retries: OUT_FOR_DELIVERY -> FAILED -> RETRY -> OUT_FOR_DELIVERY.
+ * - DELIVERED and RETURNED are terminal states.
+ */
 export const SHIPMENT_STATUS_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
-  CREATED: ['PICKED_UP', 'AT_SORTING_FACILITY', 'FAILED_RETRY_RETURNED'],
-  PICKED_UP: ['AT_SORTING_FACILITY', 'IN_TRANSIT', 'FAILED_RETRY_RETURNED'],
-  AT_SORTING_FACILITY: ['IN_TRANSIT', 'OUT_FOR_DELIVERY', 'FAILED_RETRY_RETURNED'],
-  IN_TRANSIT: ['AT_SORTING_FACILITY', 'OUT_FOR_DELIVERY', 'FAILED_RETRY_RETURNED'],
-  OUT_FOR_DELIVERY: ['DELIVERED', 'FAILED_RETRY_RETURNED'],
-  FAILED_RETRY_RETURNED: ['PICKED_UP', 'AT_SORTING_FACILITY', 'IN_TRANSIT', 'OUT_FOR_DELIVERY'],
+  CREATED: ['PICKED_UP'],
+  PICKED_UP: ['AT_SORTING_FACILITY'],
+  AT_SORTING_FACILITY: ['IN_TRANSIT'],
+  IN_TRANSIT: ['AT_SORTING_FACILITY', 'OUT_FOR_DELIVERY'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'FAILED'],
+  FAILED: ['RETRY', 'RETURNED'],
+  RETRY: ['OUT_FOR_DELIVERY', 'RETURNED'],
   DELIVERED: [],
+  RETURNED: [],
+  FAILED_RETRY_RETURNED: [],
 };
 
 export function getValidNextStatuses(currentStatus: ShipmentStatus): ShipmentStatus[] {
@@ -15,6 +25,5 @@ export function getValidNextStatuses(currentStatus: ShipmentStatus): ShipmentSta
 }
 
 export function isValidStatusTransition(from: ShipmentStatus, to: ShipmentStatus): boolean {
-  if (from === to) return true;
   return getValidNextStatuses(from).includes(to);
 }

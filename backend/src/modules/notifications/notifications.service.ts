@@ -9,6 +9,9 @@ const STATUS_LABELS: Record<ShipmentStatus, string> = {
   IN_TRANSIT: 'In Transit',
   OUT_FOR_DELIVERY: 'Out for Delivery',
   DELIVERED: 'Delivered',
+  FAILED: 'Failed',
+  RETRY: 'Retry Scheduled',
+  RETURNED: 'Returned',
   FAILED_RETRY_RETURNED: 'Failed / Retry / Returned',
 };
 

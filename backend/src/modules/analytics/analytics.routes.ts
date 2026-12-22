@@ -29,7 +29,9 @@ analyticsRouter.get('/overview', async (req, res, next) => {
     ] = await Promise.all([
       prisma.shipment.count({ where: { tenantId } }),
       prisma.shipment.count({ where: { tenantId, currentStatus: 'DELIVERED' } }),
-      prisma.shipment.count({ where: { tenantId, currentStatus: 'FAILED_RETRY_RETURNED' } }),
+      prisma.shipment.count({
+        where: { tenantId, currentStatus: { in: ['FAILED', 'RETURNED'] } },
+      }),
       prisma.shipment.groupBy({
         by: ['currentStatus'],
         where: { tenantId },
