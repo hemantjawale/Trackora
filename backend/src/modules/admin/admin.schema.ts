@@ -51,3 +51,10 @@ export const updateTenantSchema = z.object({
 export const assignPlanSchema = z.object({
   planId: z.string().cuid(),
 });
+
+export const listAuditLogsQuerySchema = z.object({
+  page: z.coerce.number().int().positive().default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(5),
+  action: z.string().trim().max(80).optional(),
+  search: z.string().trim().max(120).optional(),
+});

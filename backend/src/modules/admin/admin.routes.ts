@@ -5,6 +5,7 @@ import {
   assignPlanHandler,
   createPlanHandler,
   createTenantHandler,
+  listAuditLogsHandler,
   listPlansHandler,
   listTenantsHandler,
   platformOverviewHandler,
@@ -15,6 +16,7 @@ import {
   assignPlanSchema,
   createPlanSchema,
   createTenantSchema,
+  listAuditLogsQuerySchema,
   updatePlanSchema,
   updateTenantSchema,
 } from './admin.schema';
@@ -24,6 +26,11 @@ export const adminRouter = Router();
 adminRouter.use(authenticate, authorizeRoles('SUPER_ADMIN'));
 
 adminRouter.get('/overview', platformOverviewHandler);
+adminRouter.get(
+  '/audit-logs',
+  validate({ query: listAuditLogsQuerySchema }),
+  listAuditLogsHandler,
+);
 adminRouter.get('/plans', listPlansHandler);
 adminRouter.post('/plans', validate({ body: createPlanSchema }), createPlanHandler);
 adminRouter.patch('/plans/:id', validate({ body: updatePlanSchema }), updatePlanHandler);

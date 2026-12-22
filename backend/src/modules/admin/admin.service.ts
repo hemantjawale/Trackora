@@ -255,3 +255,54 @@ export async function getPlatformOverview() {
     recentAuditLogs,
   };
 }
+
+export async function listAuditLogs(query: {
+  page: number;
+  limit: number;
+  action?: string;
+  search?: string;
+}) {
+  const where: Record<string, unknown> = {};
+
+  if (query.action) {
+    where.action = query.action;
+  }
+
+  if (query.search) {
+    where.OR = [
+      { action: { contains: query.search, mode: 'insensitive' } },
+      { resourceType: { contains: query.search, mode: 'insensitive' } },
+      { actorUser: { email: { contains: query.search, mode: 'insensitive' } } },
+      { tenant: { name: { contains: query.search, mode: 'insensitive' } } },
+    ];
+  }
+
+  const skip = (query.page - 1) * query.limit;
+
+  const [items, total, actionGroups] = await Promise.all([
+    prisma.auditLog.findMany({
+      where,
+      skip,
+      take: query.limit,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        actorUser: { select: { id: true, name: true, email: true, role: true } },
+        tenant: { select: { id: true, name: true, slug: true } },
+      },
+    }),
+    prisma.auditLog.count({ where }),
+    prisma.auditLog.groupBy({
+      by: ['action'],
+      orderBy: { action: 'asc' },
+    }),
+  ]);
+
+  return {
+    items,
+    total,
+    page: query.page,
+    limit: query.limit,
+    totalPages: Math.max(1, Math.ceil(total / query.limit)),
+    availableActions: actionGroups.map((g) => g.action),
+  };
+}

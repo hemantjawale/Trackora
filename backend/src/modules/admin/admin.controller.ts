@@ -4,6 +4,7 @@ import {
   createPlan,
   createTenantWithAdmin,
   getPlatformOverview,
+  listAuditLogs,
   listPlans,
   listTenants,
   updatePlan,
@@ -81,6 +82,19 @@ export async function assignPlanHandler(req: Request, res: Response, next: NextF
 export async function platformOverviewHandler(_req: Request, res: Response, next: NextFunction) {
   try {
     const data = await getPlatformOverview();
+    res.status(200).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function listAuditLogsHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const page = Number(req.query.page ?? 1);
+    const limit = Number(req.query.limit ?? 5);
+    const action = typeof req.query.action === 'string' && req.query.action ? req.query.action : undefined;
+    const search = typeof req.query.search === 'string' && req.query.search ? req.query.search : undefined;
+    const data = await listAuditLogs({ page, limit, action, search });
     res.status(200).json({ success: true, data });
   } catch (err) {
     next(err);
