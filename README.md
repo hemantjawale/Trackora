@@ -68,7 +68,7 @@ flowchart LR
 | **Neon PostgreSQL** | Managed serverless PostgreSQL database | `DATABASE_URL` |
 | **Upstash Redis** | Caching for `/api/track/:tracking_id` & `/api/analytics/overview` (with in-memory TTL fallback) | `REDIS_URL` |
 | **Brevo (Transactional Email API)** | Shipment status email notifications & 6-digit OTP for `/forgot-password` | `BREVO_API_KEY`, `BREVO_SENDER_EMAIL`, `BREVO_SENDER_NAME` |
-| **Groq API** | Ultra-fast LLM inference (`llama-3.3-70b-versatile`) for Trackora AI chatbot | `GROQ_API_KEY`, `GROQ_MODEL` |
+| **Groq API** | Ultra-fast LLM inference (`openai/gpt-oss-20b`) for Trackora AI chatbot | `GROQ_API_KEY`, `GROQ_MODEL` |
 | **OpenStreetMap & Nominatim** | Interactive Leaflet click-to-pin map & reverse geocoding for addresses | Public OSM tiles & Nominatim API |
 
 ---

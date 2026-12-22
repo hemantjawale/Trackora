@@ -129,7 +129,7 @@ aiRouter.post('/chat', aiLimiter, validate({ body: aiChatSchema }), async (req, 
       body: JSON.stringify({
         model: env.GROQ_MODEL,
         temperature: 0.3,
-        max_tokens: 400,
+        max_tokens: 800,
         messages: [
           { role: 'system', content: systemPrompt },
           ...history.map((h) => ({ role: h.role, content: h.content })),
