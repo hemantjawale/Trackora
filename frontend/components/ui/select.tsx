@@ -74,6 +74,7 @@ export function Select({
   );
   const containerRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   const options = useMemo(() => extractOptions(children), [children]);
   const currentValue = value !== undefined ? String(value) : internalValue;
@@ -82,6 +83,27 @@ export function Select({
 
   useEffect(() => {
     if (!open) return;
+
+    const updatePosition = () => {
+      if (!buttonRef.current) return;
+      const rect = buttonRef.current.getBoundingClientRect();
+      if (rect.bottom < 0 || rect.top > window.innerHeight) {
+        setOpen(false);
+        return;
+      }
+      setMenuStyle({
+        top: rect.bottom + 6,
+        left: rect.left,
+        minWidth: rect.width,
+      });
+    };
+
+    const handleScroll = (event: Event) => {
+      if (menuRef.current && menuRef.current.contains(event.target as Node)) {
+        return;
+      }
+      updatePosition();
+    };
 
     const handleClickOutside = (event: MouseEvent) => {
       if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
@@ -95,9 +117,13 @@ export function Select({
       }
     };
 
+    window.addEventListener('scroll', handleScroll, true);
+    window.addEventListener('resize', updatePosition);
     document.addEventListener('mousedown', handleClickOutside);
     document.addEventListener('keydown', handleKeyDown);
     return () => {
+      window.removeEventListener('scroll', handleScroll, true);
+      window.removeEventListener('resize', updatePosition);
       document.removeEventListener('mousedown', handleClickOutside);
       document.removeEventListener('keydown', handleKeyDown);
     };
@@ -153,6 +179,7 @@ export function Select({
 
       {open && (
         <div
+          ref={menuRef}
           role="listbox"
           style={{
             top: menuStyle.top,
