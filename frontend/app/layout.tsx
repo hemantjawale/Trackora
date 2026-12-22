@@ -21,6 +21,11 @@ export const metadata: Metadata = {
   title: 'Trackora — Multi-Tenant Courier Tracking SaaS',
   description:
     'Real-time multi-tenant courier shipment management, hub route optimization, and live package tracking.',
+  icons: {
+    icon: '/favico.png',
+    shortcut: '/favico.png',
+    apple: '/favico.png',
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<'/'>) {
