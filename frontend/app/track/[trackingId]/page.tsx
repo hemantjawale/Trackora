@@ -17,6 +17,7 @@ import {
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
+import { StatusBadge } from '@/components/status-badge';
 import { Button } from '@/components/ui/button';
 import { API_BASE_URL, apiFetch } from '@/lib/api';
 import {
@@ -108,7 +109,10 @@ function TrackingContent() {
     );
   }
 
-  const isFailed = data.currentStatus === 'FAILED_RETRY_RETURNED';
+  const isException =
+    data.currentStatus === 'FAILED' ||
+    data.currentStatus === 'RETRY' ||
+    data.currentStatus === 'RETURNED';
   const currentStepIndex = SHIPMENT_STATUS_ORDER.indexOf(data.currentStatus);
 
   const eventWithCoords = data.events.find((e) => e.latitude != null && e.longitude != null);
@@ -152,17 +156,7 @@ function TrackingContent() {
           </Link>
           <div className="mt-2 flex flex-wrap items-center gap-3">
             <h1 className="font-mono text-2xl font-bold sm:text-3xl">{data.trackingId}</h1>
-            <span
-              className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                isFailed
-                  ? 'bg-destructive/15 text-destructive'
-                  : data.currentStatus === 'DELIVERED'
-                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
-                    : 'bg-primary/10 text-primary'
-              }`}
-            >
-              {SHIPMENT_STATUS_LABELS[data.currentStatus]}
-            </span>
+            <StatusBadge status={data.currentStatus} />
           </div>
           <p className="mt-1 text-sm text-muted-foreground">
             Carrier: <span className="font-medium text-foreground">{data.tenant.name}</span>
@@ -175,13 +169,19 @@ function TrackingContent() {
         </div>
       </div>
 
-      {/* 6-step lifecycle progress bar (or failed alert) */}
+      {/* 6-step lifecycle progress bar (or exception alert) */}
       <div className="mt-8 rounded-xl border bg-card p-6">
-        {isFailed ? (
+        {isException ? (
           <div className="flex items-center gap-3 text-destructive">
             <AlertTriangle className="size-5 shrink-0" />
             <div>
-              <p className="font-semibold">Delivery Exception — Retry / Return Scheduled</p>
+              <p className="font-semibold">
+                {data.currentStatus === 'RETURNED'
+                  ? 'Shipment Returned (Terminal)'
+                  : data.currentStatus === 'RETRY'
+                    ? 'Delivery Retry Scheduled'
+                    : 'Delivery Attempt Failed'}
+              </p>
               <p className="text-sm text-muted-foreground">
                 Check the event timeline below for remarks from the courier team.
               </p>
@@ -327,7 +327,8 @@ function TrackingContent() {
           {data.events.map((ev, idx) => {
             const isLatest = idx === 0;
             const isDelivered = ev.status === 'DELIVERED';
-            const isException = ev.status === 'FAILED_RETRY_RETURNED';
+            const isException =
+              ev.status === 'FAILED' || ev.status === 'RETRY' || ev.status === 'RETURNED';
 
             const dotClasses = isException
               ? 'border-destructive bg-destructive text-destructive-foreground ring-4 ring-destructive/15'

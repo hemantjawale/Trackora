@@ -7,6 +7,9 @@ export type ShipmentStatus =
   | 'IN_TRANSIT'
   | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
+  | 'FAILED'
+  | 'RETRY'
+  | 'RETURNED'
   | 'FAILED_RETRY_RETURNED';
 
 export const SHIPMENT_STATUS_ORDER: ShipmentStatus[] = [
@@ -25,7 +28,23 @@ export const SHIPMENT_STATUS_LABELS: Record<ShipmentStatus, string> = {
   IN_TRANSIT: 'In Transit',
   OUT_FOR_DELIVERY: 'Out for Delivery',
   DELIVERED: 'Delivered',
+  FAILED: 'Failed',
+  RETRY: 'Retry',
+  RETURNED: 'Returned',
   FAILED_RETRY_RETURNED: 'Failed / Retry / Returned',
+};
+
+export const SHIPMENT_STATUS_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
+  CREATED: ['PICKED_UP'],
+  PICKED_UP: ['AT_SORTING_FACILITY'],
+  AT_SORTING_FACILITY: ['IN_TRANSIT'],
+  IN_TRANSIT: ['AT_SORTING_FACILITY', 'OUT_FOR_DELIVERY'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'FAILED'],
+  FAILED: ['RETRY', 'RETURNED'],
+  RETRY: ['OUT_FOR_DELIVERY', 'RETURNED'],
+  DELIVERED: [],
+  RETURNED: [],
+  FAILED_RETRY_RETURNED: ['RETRY', 'RETURNED'],
 };
 
 export interface AuthUser {

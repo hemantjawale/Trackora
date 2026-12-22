@@ -25,6 +25,7 @@ import { Select } from '@/components/ui/select';
 import { apiFetch } from '@/lib/api';
 import {
   SHIPMENT_STATUS_LABELS,
+  SHIPMENT_STATUS_TRANSITIONS,
   type Agent,
   type AnalyticsOverview,
   type Hub,
@@ -756,18 +757,24 @@ export default function CourierDashboardPage() {
                       <td className="py-3">
                         <Select
                           value={s.currentStatus}
-                          onChange={(e) =>
+                          disabled={SHIPMENT_STATUS_TRANSITIONS[s.currentStatus].length === 0}
+                          onChange={(e) => {
+                            const next = e.target.value as ShipmentStatus;
+                            if (next === s.currentStatus) return;
                             updateStatusMutation.mutate({
                               shipmentId: s.id,
-                              status: e.target.value as ShipmentStatus,
+                              status: next,
                               location: s.currentHub?.city || s.recipientAddress,
-                            })
-                          }
+                            });
+                          }}
                           className="h-8 w-auto min-w-[165px] text-xs"
                         >
-                          {Object.entries(SHIPMENT_STATUS_LABELS).map(([key, label]) => (
-                            <option key={key} value={key}>
-                              {label}
+                          <option value={s.currentStatus}>
+                            {SHIPMENT_STATUS_LABELS[s.currentStatus]}
+                          </option>
+                          {SHIPMENT_STATUS_TRANSITIONS[s.currentStatus].map((nextStatus) => (
+                            <option key={nextStatus} value={nextStatus}>
+                              {SHIPMENT_STATUS_LABELS[nextStatus]}
                             </option>
                           ))}
                         </Select>

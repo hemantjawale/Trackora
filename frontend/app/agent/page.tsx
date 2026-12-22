@@ -9,7 +9,12 @@ import { toast } from 'sonner';
 import { useAuth } from '@/components/providers';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/lib/api';
-import { SHIPMENT_STATUS_LABELS, type Shipment, type ShipmentStatus } from '@/lib/types';
+import {
+  SHIPMENT_STATUS_LABELS,
+  SHIPMENT_STATUS_TRANSITIONS,
+  type Shipment,
+  type ShipmentStatus,
+} from '@/lib/types';
 
 export default function DeliveryAgentPage() {
   const { user, loading } = useAuth();
@@ -192,31 +197,29 @@ export default function DeliveryAgentPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
-                {(
-                  [
-                    'PICKED_UP',
-                    'IN_TRANSIT',
-                    'OUT_FOR_DELIVERY',
-                    'DELIVERED',
-                    'FAILED_RETRY_RETURNED',
-                  ] as ShipmentStatus[]
-                ).map((status) => (
-                  <Button
-                    key={status}
-                    size="sm"
-                    variant={s.currentStatus === status ? 'default' : 'outline'}
-                    onClick={() =>
-                      updateStatusMutation.mutate({
-                        shipmentId: s.id,
-                        status,
-                        location: locationInputs[s.id]?.trim() || s.recipientAddress,
-                        remarks: remarksInputs[s.id]?.trim() || undefined,
-                      })
-                    }
-                  >
-                    {SHIPMENT_STATUS_LABELS[status]}
-                  </Button>
-                ))}
+                {SHIPMENT_STATUS_TRANSITIONS[s.currentStatus].length === 0 ? (
+                  <span className="text-xs text-muted-foreground">
+                    Terminal state ({SHIPMENT_STATUS_LABELS[s.currentStatus]})
+                  </span>
+                ) : (
+                  SHIPMENT_STATUS_TRANSITIONS[s.currentStatus].map((status) => (
+                    <Button
+                      key={status}
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        updateStatusMutation.mutate({
+                          shipmentId: s.id,
+                          status,
+                          location: locationInputs[s.id]?.trim() || s.recipientAddress,
+                          remarks: remarksInputs[s.id]?.trim() || undefined,
+                        })
+                      }
+                    >
+                      {SHIPMENT_STATUS_LABELS[status]}
+                    </Button>
+                  ))
+                )}
               </div>
 
               {s.currentStatus === 'DELIVERED' ? (
