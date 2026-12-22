@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, MapPin, PackageCheck, QrCode, Search, Truck } from 'lucide-react';
+import { ArrowLeft, Camera, MapPin, PackageCheck, QrCode, Search, Truck } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -63,6 +63,7 @@ export default function AgentScanPage() {
   const router = useRouter();
 
   const [manualId, setManualId] = useState('');
+  const [cameraOpen, setCameraOpen] = useState(true);
   const [lookingUp, setLookingUp] = useState(false);
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +102,7 @@ export default function AgentScanPage() {
 
   const handleQrDetected = useCallback(
     (raw: string) => {
+      setCameraOpen(false);
       const trackingId = extractTrackingIdFromScan(raw);
       if (!trackingId) {
         const msg = 'Invalid QR code: could not extract a valid tracking ID.';
@@ -173,7 +175,20 @@ export default function AgentScanPage() {
       </div>
 
       {/* Camera Scanner (client-only) */}
-      <ParcelQrScanner onScanSuccess={handleQrDetected} />
+      {cameraOpen ? (
+        <ParcelQrScanner
+          onScanSuccess={handleQrDetected}
+          onClose={() => setCameraOpen(false)}
+        />
+      ) : (
+        <div className="flex items-center justify-between rounded-xl border bg-card p-4">
+          <span className="text-sm text-muted-foreground">Camera closed</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => setCameraOpen(true)}>
+            <Camera className="mr-1.5 size-4" />
+            Open Camera
+          </Button>
+        </div>
+      )}
 
       {/* Manual Fallback */}
       <form onSubmit={handleManualSubmit} className="flex gap-2">
