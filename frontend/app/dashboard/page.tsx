@@ -854,19 +854,29 @@ export default function CourierDashboardPage() {
             />
             <div className="grid grid-cols-2 gap-2">
               <input
-                type="number"
-                step="any"
+                type="text"
+                inputMode="decimal"
                 placeholder="Latitude (optional)"
                 value={hubLat}
-                onChange={(e) => setHubLat(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '' || /^-?\d*\.?\d*$/.test(val)) {
+                    setHubLat(val);
+                  }
+                }}
                 className="h-9 rounded-md border bg-background px-3 text-sm"
               />
               <input
-                type="number"
-                step="any"
+                type="text"
+                inputMode="decimal"
                 placeholder="Longitude (optional)"
                 value={hubLng}
-                onChange={(e) => setHubLng(e.target.value)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  if (val === '' || /^-?\d*\.?\d*$/.test(val)) {
+                    setHubLng(val);
+                  }
+                }}
                 className="h-9 rounded-md border bg-background px-3 text-sm"
               />
             </div>
