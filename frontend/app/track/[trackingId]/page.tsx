@@ -115,9 +115,12 @@ function TrackingContent() {
     data.currentStatus === 'RETURNED';
   const currentStepIndex = SHIPMENT_STATUS_ORDER.indexOf(data.currentStatus);
 
+  const isOutForDelivery = data.currentStatus === 'OUT_FOR_DELIVERY';
   const eventWithCoords = data.events.find((e) => e.latitude != null && e.longitude != null);
   const mapCoords =
-    data.assignedAgent?.currentLat != null && data.assignedAgent?.currentLng != null
+    isOutForDelivery &&
+    data.assignedAgent?.currentLat != null &&
+    data.assignedAgent?.currentLng != null
       ? {
           lat: data.assignedAgent.currentLat,
           lng: data.assignedAgent.currentLng,
@@ -269,7 +272,9 @@ function TrackingContent() {
                 </Button>
               )}
             </div>
-            {data.assignedAgent?.currentLat != null && data.assignedAgent?.currentLng != null ? (
+            {isOutForDelivery &&
+            data.assignedAgent?.currentLat != null &&
+            data.assignedAgent?.currentLng != null ? (
               <div className="mt-2">
                 <p className="font-mono text-sm font-semibold">
                   {data.assignedAgent.currentLat.toFixed(4)}, {data.assignedAgent.currentLng.toFixed(4)}
@@ -280,9 +285,11 @@ function TrackingContent() {
               </div>
             ) : (
               <p className="mt-2 text-sm text-muted-foreground">
-                {data.assignedAgent
-                  ? `Assigned to ${data.assignedAgent.user.name} (GPS standby)`
-                  : 'Awaiting agent assignment'}
+                {data.currentStatus === 'DELIVERED'
+                  ? 'Delivery completed — live GPS ended'
+                  : data.currentStatus === 'RETURNED'
+                    ? 'Shipment returned — live GPS ended'
+                    : 'Live GPS is visible only when Out for Delivery'}
               </p>
             )}
           </div>

@@ -59,8 +59,29 @@ async function fetchPublicTrackingData(trackingId: string) {
     throw new AppError(404, `No shipment found with tracking ID ${trackingId}`, 'TRACKING_NOT_FOUND');
   }
 
-  await appCache.setJson(cacheKey, shipment, 10_000);
-  return shipment;
+  const sanitizedShipment = {
+    ...shipment,
+    assignedAgent: shipment.assignedAgent
+      ? {
+          ...shipment.assignedAgent,
+          currentLat:
+            shipment.currentStatus === 'OUT_FOR_DELIVERY'
+              ? shipment.assignedAgent.currentLat
+              : null,
+          currentLng:
+            shipment.currentStatus === 'OUT_FOR_DELIVERY'
+              ? shipment.assignedAgent.currentLng
+              : null,
+          lastLocationAt:
+            shipment.currentStatus === 'OUT_FOR_DELIVERY'
+              ? shipment.assignedAgent.lastLocationAt
+              : null,
+        }
+      : null,
+  };
+
+  await appCache.setJson(cacheKey, sanitizedShipment, 10_000);
+  return sanitizedShipment;
 }
 
 trackingRouter.get('/:tracking_id', async (req, res, next) => {
