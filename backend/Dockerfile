@@ -25,4 +25,4 @@ COPY --from=builder /app/prisma7.config.ts ./prisma7.config.ts
 RUN mkdir -p /app/uploads/pod
 
 EXPOSE 5000
-CMD ["sh", "-c", "npx prisma db push && node dist/server.js"]
+CMD ["node", "dist/server.js"]
