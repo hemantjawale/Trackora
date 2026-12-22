@@ -5,7 +5,7 @@ import type { ShipmentStatus } from '../generated/prisma/enums';
  * - No backward transitions (e.g., DELIVERED -> CREATED, PICKED_UP -> CREATED).
  * - Allows sorting facility loops: IN_TRANSIT <-> AT_SORTING_FACILITY.
  * - Allows delivery retries: OUT_FOR_DELIVERY -> FAILED -> RETRY -> OUT_FOR_DELIVERY.
- * - DELIVERED and RETURNED are terminal states.
+ * - DELIVERED allows post-delivery RETURNED; RETURNED is terminal.
  */
 export const SHIPMENT_STATUS_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[]> = {
   CREATED: ['PICKED_UP'],
@@ -15,7 +15,7 @@ export const SHIPMENT_STATUS_TRANSITIONS: Record<ShipmentStatus, ShipmentStatus[
   OUT_FOR_DELIVERY: ['DELIVERED', 'FAILED'],
   FAILED: ['RETRY', 'RETURNED'],
   RETRY: ['OUT_FOR_DELIVERY', 'RETURNED'],
-  DELIVERED: [],
+  DELIVERED: ['RETURNED'],
   RETURNED: [],
   FAILED_RETRY_RETURNED: [],
 };

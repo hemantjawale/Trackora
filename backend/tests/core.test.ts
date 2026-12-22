@@ -186,7 +186,9 @@ test('Shipment status transition rules enforce state machine, loops, retries, an
   assert.equal(isValidStatusTransition('PICKED_UP', 'CREATED'), false);
   assert.equal(isValidStatusTransition('DELIVERED', 'CREATED'), false);
   assert.equal(isValidStatusTransition('CREATED', 'DELIVERED'), false);
-  assert.deepEqual(getValidNextStatuses('DELIVERED'), []);
+  // Post-delivery return & terminal state
+  assert.deepEqual(getValidNextStatuses('DELIVERED'), ['RETURNED']);
+  assert.equal(isValidStatusTransition('DELIVERED', 'RETURNED'), true);
   assert.deepEqual(getValidNextStatuses('RETURNED'), []);
   assert.equal(isValidStatusTransition('RETURNED', 'OUT_FOR_DELIVERY'), false);
 });
