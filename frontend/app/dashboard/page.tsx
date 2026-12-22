@@ -159,6 +159,20 @@ export default function CourierDashboardPage() {
     onError: (err: Error) => toast.error(err.message),
   });
 
+  const handlePhoneChange = (
+    raw: string,
+    setter: (val: string) => void,
+    setErrs: React.Dispatch<React.SetStateAction<Record<string, string>>>,
+    fieldKey: string,
+  ) => {
+    const hasNonDigit = /\D/.test(raw);
+    setter(raw.replace(/\D/g, '').slice(0, 10));
+    setErrs((prev) => ({
+      ...prev,
+      [fieldKey]: hasNonDigit ? 'Only numbers are allowed' : '',
+    }));
+  };
+
   const validateAndCreateShipment = (e: FormEvent) => {
     e.preventDefault();
     const errors: Record<string, string> = {};
@@ -473,7 +487,9 @@ export default function CourierDashboardPage() {
                   maxLength={10}
                   placeholder="Sender Phone (10 digits)"
                   value={senderPhone}
-                  onChange={(e) => setSenderPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  onChange={(e) =>
+                    handlePhoneChange(e.target.value, setSenderPhone, setFormErrors, 'senderPhone')
+                  }
                   className="h-9 w-full rounded-md border bg-background px-3 text-sm"
                 />
                 {formErrors.senderPhone && (
@@ -541,7 +557,12 @@ export default function CourierDashboardPage() {
                   placeholder="Recipient Phone (10 digits)"
                   value={recipientPhone}
                   onChange={(e) =>
-                    setRecipientPhone(e.target.value.replace(/\D/g, '').slice(0, 10))
+                    handlePhoneChange(
+                      e.target.value,
+                      setRecipientPhone,
+                      setFormErrors,
+                      'recipientPhone',
+                    )
                   }
                   className="h-9 w-full rounded-md border bg-background px-3 text-sm"
                 />
@@ -934,7 +955,9 @@ export default function CourierDashboardPage() {
                 maxLength={10}
                 placeholder="Phone (10 digits)"
                 value={agentPhone}
-                onChange={(e) => setAgentPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                onChange={(e) =>
+                  handlePhoneChange(e.target.value, setAgentPhone, setAgentErrors, 'agentPhone')
+                }
                 className="h-9 w-full rounded-md border bg-background px-3 text-sm"
               />
               {agentErrors.agentPhone && (
