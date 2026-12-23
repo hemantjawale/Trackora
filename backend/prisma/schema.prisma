@@ -196,6 +196,7 @@ model Shipment {
   deliveredAt         DateTime?
   proofOfDeliveryUrl  String?
   proofOfDeliveryMime String?
+  proofOfDeliveryData Bytes?
   qrCodePayload       String?
   routePathHubIds     String[]       @default([])
   createdAt           DateTime       @default(now())

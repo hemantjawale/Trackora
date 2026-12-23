@@ -94,6 +94,29 @@ trackingRouter.get('/:tracking_id', async (req, res, next) => {
   }
 });
 
+trackingRouter.get('/:tracking_id/pod', async (req, res, next) => {
+  try {
+    const trackingId = String(req.params.tracking_id).trim().toUpperCase();
+    const shipment = await prisma.shipment.findUnique({
+      where: { trackingId },
+      select: {
+        proofOfDeliveryData: true,
+        proofOfDeliveryMime: true,
+      },
+    });
+
+    if (!shipment || !shipment.proofOfDeliveryData) {
+      throw new AppError(404, 'Proof of delivery file not found', 'POD_NOT_FOUND');
+    }
+
+    res.setHeader('Content-Type', shipment.proofOfDeliveryMime || 'application/octet-stream');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).send(Buffer.from(shipment.proofOfDeliveryData));
+  } catch (err) {
+    next(err);
+  }
+});
+
 trackingRouter.get('/:tracking_id/stream', async (req, res, next) => {
   try {
     const trackingId = String(req.params.tracking_id).trim().toUpperCase();

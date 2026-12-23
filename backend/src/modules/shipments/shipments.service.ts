@@ -443,25 +443,36 @@ export async function attachProofOfDelivery(
     }
   }
 
-  const publicUrl = `/uploads/pod/${file.filename}`;
+  const publicUrl = `/api/track/${shipment.trackingId}/pod`;
 
   const updated = await prisma.shipment.update({
     where: { id: shipmentId },
     data: {
       proofOfDeliveryUrl: publicUrl,
       proofOfDeliveryMime: file.mimetype,
+      proofOfDeliveryData: new Uint8Array(file.buffer),
+    },
+    select: {
+      id: true,
+      trackingId: true,
+      proofOfDeliveryUrl: true,
+      proofOfDeliveryMime: true,
+      currentStatus: true,
     },
   });
 
-  await recordAuditLog({
-    tenantId,
-    actorUserId: auth.userId,
-    action: 'SHIPMENT_POD_UPLOADED',
-    resourceType: 'Shipment',
-    resourceId: shipmentId,
-    metadata: { filename: file.filename, mime: file.mimetype },
-    ipAddress,
-  });
+  await Promise.all([
+    recordAuditLog({
+      tenantId,
+      actorUserId: auth.userId,
+      action: 'SHIPMENT_POD_UPLOADED',
+      resourceType: 'Shipment',
+      resourceId: shipmentId,
+      metadata: { originalName: file.originalname, mime: file.mimetype, size: file.size },
+      ipAddress,
+    }),
+    appCache.del(`track:${shipment.trackingId}`),
+  ]);
 
   return updated;
 }
