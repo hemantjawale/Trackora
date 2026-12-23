@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import bcrypt from 'bcryptjs';
 import { prisma } from '../src/config/db';
 
@@ -171,9 +173,20 @@ async function main() {
     },
   });
 
+  const demoPodPath = path.resolve(__dirname, '../../frontend/public/proof_of_delivery.jpeg');
+  const demoPodBytes = fs.existsSync(demoPodPath)
+    ? new Uint8Array(fs.readFileSync(demoPodPath))
+    : null;
+
   const sampleShipment = await prisma.shipment.upsert({
     where: { trackingId: 'TRK-DEMO-1001' },
-    update: {},
+    update: demoPodBytes
+      ? {
+          proofOfDeliveryUrl: '/api/track/TRK-DEMO-1001/pod',
+          proofOfDeliveryMime: 'image/jpeg',
+          proofOfDeliveryData: demoPodBytes,
+        }
+      : {},
     create: {
       tenantId: swiftTenant.id,
       trackingId: 'TRK-DEMO-1001',
